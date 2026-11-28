@@ -1,0 +1,692 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile for VA owners and signed-in clients.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Full display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200,
+          "description": "Verified email address."
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional avatar URL."
+        },
+        "rolePreference": {
+          "type": "string",
+          "enum": ["va", "client"],
+          "description": "Preferred workspace mode."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "rolePreference", "createdAt", "updatedAt"]
+    },
+    "Business": {
+      "title": "Business",
+      "description": "A client business managed by the virtual assistant.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "VA user UID who manages this business."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Business name."
+        },
+        "industry": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Industry or business category."
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Primary client point of contact."
+        },
+        "clientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200,
+          "description": "Client email for automated status emails and shared portal access."
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "retainerHoursMonthly": {
+          "type": "number"
+        },
+        "hoursLoggedMonthly": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Active", "Onboarding", "Paused", "Archived"]
+        },
+        "summaryNotes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "autoNotifyOnProgress": {
+          "type": "boolean"
+        },
+        "autoNotifyOnFeedback": {
+          "type": "boolean"
+        },
+        "autoNotifyOnCompleted": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "industry",
+        "clientName",
+        "clientEmail",
+        "retainerHoursMonthly",
+        "hoursLoggedMonthly",
+        "status",
+        "autoNotifyOnProgress",
+        "autoNotifyOnFeedback",
+        "autoNotifyOnCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Tracked deliverable or action item belonging to a client business.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["To Do", "In Progress", "Awaiting Feedback", "Completed", "Archive"]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["Low", "Medium", "High", "Urgent"]
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "estimatedHours": {
+          "type": "number"
+        },
+        "loggedHours": {
+          "type": "number"
+        },
+        "deliverableUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "clientFeedback": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "lastNotifiedStatus": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "milestoneId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "milestoneTitle": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "dependentTaskId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional ID of a prerequisite task that should be started or completed first."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "businessId",
+        "businessName",
+        "ownerId",
+        "clientEmail",
+        "title",
+        "description",
+        "status",
+        "priority",
+        "category",
+        "dueDate",
+        "estimatedHours",
+        "loggedHours",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Milestone": {
+      "title": "Milestone",
+      "description": "Project milestone and timeline phase for a client business that updates automatically as tasks complete.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "targetDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Planned", "In Progress", "At Risk", "Completed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "businessId",
+        "businessName",
+        "ownerId",
+        "clientEmail",
+        "title",
+        "description",
+        "startDate",
+        "targetDate",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClientNeed": {
+      "title": "ClientNeed",
+      "description": "Everything a client needs: incoming requests, SOP requirements, recurring deliverables, or asset needs.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "needType": {
+          "type": "string",
+          "enum": ["Request", "Recurring Need", "Access & Assets", "SOP / Workflow"]
+        },
+        "urgency": {
+          "type": "string",
+          "enum": ["Normal", "Priority", "Critical"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Open", "Converted to Task", "Fulfilled", "Archived"]
+        },
+        "submittedBy": {
+          "type": "string",
+          "enum": ["va", "client"]
+        },
+        "resourceLink": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "linkedTaskId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "businessId",
+        "businessName",
+        "ownerId",
+        "clientEmail",
+        "title",
+        "details",
+        "needType",
+        "urgency",
+        "status",
+        "submittedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StatusNotification": {
+      "title": "StatusNotification",
+      "description": "Automated status update and email dispatch record sent to a client when task status changes.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "taskId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "taskTitle": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "clientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "previousStatus": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "newStatus": {
+          "type": "string",
+          "enum": ["In Progress", "Awaiting Feedback", "Completed"]
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "messageBody": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "deliveryMode": {
+          "type": "string",
+          "enum": ["email_and_portal", "portal_only", "email_failed"]
+        },
+        "deliveryDetail": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "clientRead": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "businessId",
+        "businessName",
+        "taskId",
+        "taskTitle",
+        "ownerId",
+        "clientName",
+        "clientEmail",
+        "previousStatus",
+        "newStatus",
+        "subject",
+        "messageBody",
+        "deliveryMode",
+        "deliveryDetail",
+        "clientRead",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AutomationRuleSettings": {
+      "title": "AutomationRuleSettings",
+      "description": "Per-VA automated notification triggers and email message templates.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "notifyOnInProgress": {
+          "type": "boolean"
+        },
+        "notifyOnAwaitingFeedback": {
+          "type": "boolean"
+        },
+        "notifyOnCompleted": {
+          "type": "boolean"
+        },
+        "inProgressSubject": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "inProgressBody": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "awaitingFeedbackSubject": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "awaitingFeedbackBody": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "completedSubject": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "completedBody": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "senderName",
+        "notifyOnInProgress",
+        "notifyOnAwaitingFeedback",
+        "notifyOnCompleted",
+        "inProgressSubject",
+        "inProgressBody",
+        "awaitingFeedbackSubject",
+        "awaitingFeedbackBody",
+        "completedSubject",
+        "completedBody",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TimeEntry": {
+      "title": "TimeEntry",
+      "description": "Dated time-tracking log entry recording hours logged on a task for a client business.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "taskId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "taskTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "hours": {
+          "type": "number"
+        },
+        "loggedDate": {
+          "type": "string",
+          "maxLength": 30,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["timer", "manual", "seed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "businessId",
+        "businessName",
+        "taskId",
+        "taskTitle",
+        "ownerId",
+        "clientEmail",
+        "hours",
+        "loggedDate",
+        "source",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles isolated to the profile owner."
+    },
+    "/businesses/{businessId}": {
+      "schema": { "$ref": "#/entities/Business" },
+      "description": "Client businesses managed by the VA owner and viewable by the assigned clientEmail."
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "Tracked tasks linked to a business via businessId, ownerId, and clientEmail."
+    },
+    "/milestones/{milestoneId}": {
+      "schema": { "$ref": "#/entities/Milestone" },
+      "description": "Project milestones and timeline phases linked to a business and auto-updated as tasks complete."
+    },
+    "/needs/{needId}": {
+      "schema": { "$ref": "#/entities/ClientNeed" },
+      "description": "Client requests, recurring needs, SOPs, and required assets linked to a business."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/StatusNotification" },
+      "description": "Automated status updates and email dispatch records triggered by task status transitions."
+    },
+    "/automationSettings/{ownerId}": {
+      "schema": { "$ref": "#/entities/AutomationRuleSettings" },
+      "description": "VA automated notification templates and trigger switches."
+    },
+    "/timeEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/TimeEntry" },
+      "description": "Dated work-hour entries per task and business used for weekly productivity analytics."
+    }
+  }
+}

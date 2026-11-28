@@ -1,0 +1,587 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true && request.auth.token.email is string;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidEmail(val) {
+      return val is string && val.size() >= 3 && val.size() <= 200 && val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isBusinessOwner(businessId) {
+      return isValidId(businessId) &&
+        exists(/databases/$(database)/documents/businesses/$(businessId)) &&
+        get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid;
+    }
+
+    function isBusinessClient(businessId) {
+      return isValidId(businessId) &&
+        exists(/databases/$(database)/documents/businesses/$(businessId)) &&
+        get(/databases/$(database)/documents/businesses/$(businessId)).data.clientEmail == request.auth.token.email;
+    }
+
+    function isBusinessParticipant(businessId) {
+      return isBusinessOwner(businessId) || isBusinessClient(businessId);
+    }
+
+    // 3. Entity Validation Blueprints (Anti-Update-Gap)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'rolePreference', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoUrl', 'rolePreference', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        isValidString(data.displayName, 1, 120) &&
+        isValidEmail(data.email) &&
+        data.email == request.auth.token.email &&
+        isValidOptionalString(data, 'photoUrl', 500) &&
+        data.rolePreference in ['va', 'client'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBusiness(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'industry', 'clientName', 'clientEmail',
+          'retainerHoursMonthly', 'hoursLoggedMonthly', 'status',
+          'autoNotifyOnProgress', 'autoNotifyOnFeedback', 'autoNotifyOnCompleted',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'industry', 'clientName', 'clientEmail',
+          'avatarUrl', 'retainerHoursMonthly', 'hoursLoggedMonthly', 'status',
+          'summaryNotes', 'autoNotifyOnProgress', 'autoNotifyOnFeedback',
+          'autoNotifyOnCompleted', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isValidString(data.name, 1, 120) &&
+        isValidString(data.industry, 0, 80) &&
+        isValidString(data.clientName, 1, 120) &&
+        isValidEmail(data.clientEmail) &&
+        isValidOptionalString(data, 'avatarUrl', 500) &&
+        data.retainerHoursMonthly is number &&
+        data.retainerHoursMonthly >= 0 &&
+        data.retainerHoursMonthly <= 10000 &&
+        data.hoursLoggedMonthly is number &&
+        data.hoursLoggedMonthly >= 0 &&
+        data.hoursLoggedMonthly <= 10000 &&
+        data.status in ['Active', 'Onboarding', 'Paused', 'Archived'] &&
+        isValidOptionalString(data, 'summaryNotes', 2000) &&
+        data.autoNotifyOnProgress is bool &&
+        data.autoNotifyOnFeedback is bool &&
+        data.autoNotifyOnCompleted is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasAll([
+          'id', 'businessId', 'businessName', 'ownerId', 'clientEmail',
+          'title', 'description', 'status', 'priority', 'category',
+          'dueDate', 'estimatedHours', 'loggedHours', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'businessId', 'businessName', 'ownerId', 'clientEmail',
+          'title', 'description', 'status', 'priority', 'category',
+          'dueDate', 'estimatedHours', 'loggedHours', 'deliverableUrl',
+          'clientFeedback', 'lastNotifiedStatus', 'milestoneId', 'milestoneTitle',
+          'dependentTaskId', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.businessId) &&
+        isValidString(data.businessName, 1, 120) &&
+        isValidId(data.ownerId) &&
+        isValidEmail(data.clientEmail) &&
+        isValidString(data.title, 1, 180) &&
+        isValidString(data.description, 0, 2000) &&
+        data.status in ['To Do', 'In Progress', 'Awaiting Feedback', 'Completed', 'Archive'] &&
+        data.priority in ['Low', 'Medium', 'High', 'Urgent'] &&
+        isValidString(data.category, 0, 60) &&
+        isValidString(data.dueDate, 0, 30) &&
+        data.estimatedHours is number &&
+        data.estimatedHours >= 0 &&
+        data.estimatedHours <= 1000 &&
+        data.loggedHours is number &&
+        data.loggedHours >= 0 &&
+        data.loggedHours <= 1000 &&
+        isValidOptionalString(data, 'deliverableUrl', 500) &&
+        isValidOptionalString(data, 'clientFeedback', 1500) &&
+        isValidOptionalString(data, 'lastNotifiedStatus', 40) &&
+        isValidOptionalString(data, 'milestoneId', 128) &&
+        isValidOptionalString(data, 'milestoneTitle', 140) &&
+        isValidOptionalString(data, 'dependentTaskId', 128) &&
+        (!('dependentTaskId' in data) || data.dependentTaskId == '' || isValidId(data.dependentTaskId)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMilestone(data) {
+      return data.keys().hasAll([
+          'id', 'businessId', 'businessName', 'ownerId', 'clientEmail',
+          'title', 'description', 'startDate', 'targetDate', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'businessId', 'businessName', 'ownerId', 'clientEmail',
+          'title', 'description', 'startDate', 'targetDate', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.businessId) &&
+        isValidString(data.businessName, 1, 120) &&
+        isValidId(data.ownerId) &&
+        isValidEmail(data.clientEmail) &&
+        isValidString(data.title, 1, 140) &&
+        isValidString(data.description, 0, 1500) &&
+        isValidString(data.startDate, 0, 30) &&
+        isValidString(data.targetDate, 0, 30) &&
+        data.status in ['Planned', 'In Progress', 'At Risk', 'Completed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNeed(data) {
+      return data.keys().hasAll([
+          'id', 'businessId', 'businessName', 'ownerId', 'clientEmail',
+          'title', 'details', 'needType', 'urgency', 'status',
+          'submittedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'businessId', 'businessName', 'ownerId', 'clientEmail',
+          'title', 'details', 'needType', 'urgency', 'status',
+          'submittedBy', 'resourceLink', 'linkedTaskId', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.businessId) &&
+        isValidString(data.businessName, 1, 120) &&
+        isValidId(data.ownerId) &&
+        isValidEmail(data.clientEmail) &&
+        isValidString(data.title, 1, 180) &&
+        isValidString(data.details, 0, 2000) &&
+        data.needType in ['Request', 'Recurring Need', 'Access & Assets', 'SOP / Workflow'] &&
+        data.urgency in ['Normal', 'Priority', 'Critical'] &&
+        data.status in ['Open', 'Converted to Task', 'Fulfilled', 'Archived'] &&
+        data.submittedBy in ['va', 'client'] &&
+        isValidOptionalString(data, 'resourceLink', 500) &&
+        isValidOptionalString(data, 'linkedTaskId', 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+          'id', 'businessId', 'businessName', 'taskId', 'taskTitle',
+          'ownerId', 'clientName', 'clientEmail', 'previousStatus', 'newStatus',
+          'subject', 'messageBody', 'deliveryMode', 'deliveryDetail',
+          'clientRead', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'businessId', 'businessName', 'taskId', 'taskTitle',
+          'ownerId', 'clientName', 'clientEmail', 'previousStatus', 'newStatus',
+          'subject', 'messageBody', 'deliveryMode', 'deliveryDetail',
+          'clientRead', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.businessId) &&
+        isValidString(data.businessName, 1, 120) &&
+        isValidId(data.taskId) &&
+        isValidString(data.taskTitle, 1, 180) &&
+        isValidId(data.ownerId) &&
+        isValidString(data.clientName, 1, 120) &&
+        isValidEmail(data.clientEmail) &&
+        isValidString(data.previousStatus, 1, 40) &&
+        data.newStatus in ['In Progress', 'Awaiting Feedback', 'Completed'] &&
+        isValidString(data.subject, 1, 240) &&
+        isValidString(data.messageBody, 1, 3000) &&
+        data.deliveryMode in ['email_and_portal', 'portal_only', 'email_failed'] &&
+        isValidString(data.deliveryDetail, 1, 300) &&
+        data.clientRead is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAutomationSettings(data) {
+      return data.keys().hasAll([
+          'ownerId', 'senderName', 'notifyOnInProgress', 'notifyOnAwaitingFeedback',
+          'notifyOnCompleted', 'inProgressSubject', 'inProgressBody',
+          'awaitingFeedbackSubject', 'awaitingFeedbackBody',
+          'completedSubject', 'completedBody', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'senderName', 'notifyOnInProgress', 'notifyOnAwaitingFeedback',
+          'notifyOnCompleted', 'inProgressSubject', 'inProgressBody',
+          'awaitingFeedbackSubject', 'awaitingFeedbackBody',
+          'completedSubject', 'completedBody', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidString(data.senderName, 1, 120) &&
+        data.notifyOnInProgress is bool &&
+        data.notifyOnAwaitingFeedback is bool &&
+        data.notifyOnCompleted is bool &&
+        isValidString(data.inProgressSubject, 1, 200) &&
+        isValidString(data.inProgressBody, 1, 2000) &&
+        isValidString(data.awaitingFeedbackSubject, 1, 200) &&
+        isValidString(data.awaitingFeedbackBody, 1, 2000) &&
+        isValidString(data.completedSubject, 1, 200) &&
+        isValidString(data.completedBody, 1, 2000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTimeEntry(data) {
+      return data.keys().hasAll([
+          'id', 'businessId', 'businessName', 'taskId', 'taskTitle',
+          'ownerId', 'clientEmail', 'hours', 'loggedDate', 'source',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'businessId', 'businessName', 'taskId', 'taskTitle',
+          'ownerId', 'clientEmail', 'hours', 'loggedDate', 'source',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.businessId) &&
+        isValidString(data.businessName, 1, 120) &&
+        isValidId(data.taskId) &&
+        isValidString(data.taskTitle, 1, 180) &&
+        isValidId(data.ownerId) &&
+        isValidEmail(data.clientEmail) &&
+        data.hours is number &&
+        data.hours > 0 &&
+        data.hours <= 1000 &&
+        data.loggedDate is string &&
+        data.loggedDate.size() >= 10 &&
+        data.loggedDate.size() <= 30 &&
+        data.loggedDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.source in ['timer', 'manual', 'seed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+
+    // User Profiles (PII isolated strictly to profile owner)
+    match /users/{userId} {
+      allow get: if isEmailVerified() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isEmailVerified() && resource.data.uid == request.auth.uid;
+      allow create: if isEmailVerified() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isEmailVerified() &&
+        isValidUserProfile(incoming()) &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'rolePreference', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Client Businesses
+    match /businesses/{businessId} {
+      allow get: if isEmailVerified() &&
+        isValidId(businessId) &&
+        (existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
+      allow list: if isEmailVerified() &&
+        (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email);
+      allow create: if isEmailVerified() &&
+        isValidId(businessId) &&
+        isValidBusiness(incoming()) &&
+        incoming().id == businessId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isEmailVerified() &&
+        isValidBusiness(incoming()) &&
+        isValidId(businessId) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action: Update business profile, retainer, or auto-notification flags
+          (existing().status != 'Archived' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'industry', 'clientName', 'clientEmail', 'avatarUrl',
+              'retainerHoursMonthly', 'hoursLoggedMonthly', 'status',
+              'summaryNotes', 'autoNotifyOnProgress', 'autoNotifyOnFeedback',
+              'autoNotifyOnCompleted', 'updatedAt'
+            ])) ||
+          // Action: Restore or update archived status by owner
+          (existing().status == 'Archived' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isEmailVerified() &&
+        isValidId(businessId) &&
+        existing().ownerId == request.auth.uid;
+    }
+
+    // Tasks (Master Gate + Tiered Identity Logic)
+    match /tasks/{taskId} {
+      allow get: if isEmailVerified() &&
+        isValidId(taskId) &&
+        (existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
+      allow list: if isEmailVerified() &&
+        (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email);
+      allow create: if isEmailVerified() &&
+        isValidId(taskId) &&
+        isValidTask(incoming()) &&
+        incoming().id == taskId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isBusinessOwner(incoming().businessId) &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.clientEmail == incoming().clientEmail;
+      allow update: if isEmailVerified() &&
+        isValidTask(incoming()) &&
+        isValidId(taskId) &&
+        incoming().id == existing().id &&
+        incoming().businessId == existing().businessId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Tier 1: VA Business Owner (all task workflow actions)
+          (existing().ownerId == request.auth.uid &&
+            isBusinessOwner(existing().businessId) && (
+              // Action: Edit task details, milestone link, or log hours
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'description', 'status', 'lastNotifiedStatus', 'priority',
+                'category', 'dueDate', 'estimatedHours', 'loggedHours',
+                'deliverableUrl', 'clientEmail', 'businessName', 'milestoneId',
+                'milestoneTitle', 'dependentTaskId', 'updatedAt'
+              ]) ||
+              // Action: Quick status transition (triggers automated client notification)
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'lastNotifiedStatus', 'loggedHours', 'deliverableUrl', 'updatedAt'
+              ])
+            )) ||
+          // Tier 2: Assigned Client (only when task is Awaiting Feedback and not Completed)
+          (existing().clientEmail == request.auth.token.email &&
+            existing().status == 'Awaiting Feedback' &&
+            isBusinessClient(existing().businessId) &&
+            incoming().status in ['In Progress', 'Completed', 'Awaiting Feedback'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['clientFeedback', 'status', 'updatedAt']))
+        );
+      allow delete: if isEmailVerified() &&
+        isValidId(taskId) &&
+        existing().ownerId == request.auth.uid &&
+        isBusinessOwner(existing().businessId);
+    }
+
+    // Project Milestones & Timelines
+    match /milestones/{milestoneId} {
+      allow get: if isEmailVerified() &&
+        isValidId(milestoneId) &&
+        (existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
+      allow list: if isEmailVerified() &&
+        (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email);
+      allow create: if isEmailVerified() &&
+        isValidId(milestoneId) &&
+        isValidMilestone(incoming()) &&
+        incoming().id == milestoneId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isBusinessOwner(incoming().businessId) &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.clientEmail == incoming().clientEmail;
+      allow update: if isEmailVerified() &&
+        isValidMilestone(incoming()) &&
+        isValidId(milestoneId) &&
+        existing().ownerId == request.auth.uid &&
+        isBusinessOwner(existing().businessId) &&
+        incoming().id == existing().id &&
+        incoming().businessId == existing().businessId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'startDate', 'targetDate', 'status',
+          'clientEmail', 'businessName', 'updatedAt'
+        ]);
+      allow delete: if isEmailVerified() &&
+        isValidId(milestoneId) &&
+        existing().ownerId == request.auth.uid &&
+        isBusinessOwner(existing().businessId);
+    }
+
+    // Client Needs & Requests
+    match /needs/{needId} {
+      allow get: if isEmailVerified() &&
+        isValidId(needId) &&
+        (existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
+      allow list: if isEmailVerified() &&
+        (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email);
+      allow create: if isEmailVerified() &&
+        isValidId(needId) &&
+        isValidNeed(incoming()) &&
+        incoming().id == needId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isBusinessParticipant(incoming().businessId) &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.ownerId == incoming().ownerId &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.clientEmail == incoming().clientEmail &&
+        (
+          (incoming().submittedBy == 'va' && isBusinessOwner(incoming().businessId)) ||
+          (incoming().submittedBy == 'client' && isBusinessClient(incoming().businessId) && incoming().status == 'Open')
+        );
+      allow update: if isEmailVerified() &&
+        isValidNeed(incoming()) &&
+        isValidId(needId) &&
+        existing().status != 'Archived' &&
+        incoming().id == existing().id &&
+        incoming().businessId == existing().businessId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().submittedBy == existing().submittedBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Tier 1: VA Owner manages, updates, or converts client needs
+          (existing().ownerId == request.auth.uid &&
+            isBusinessOwner(existing().businessId) && (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'details', 'needType', 'urgency', 'status',
+                'resourceLink', 'linkedTaskId', 'clientEmail', 'businessName', 'updatedAt'
+              ])
+            )) ||
+          // Tier 2: Client can update details/link on their own Open need
+          (existing().clientEmail == request.auth.token.email &&
+            existing().status == 'Open' &&
+            isBusinessClient(existing().businessId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'details', 'urgency', 'resourceLink', 'updatedAt']))
+        );
+      allow delete: if isEmailVerified() &&
+        isValidId(needId) &&
+        existing().ownerId == request.auth.uid &&
+        isBusinessOwner(existing().businessId);
+    }
+
+    // Automated Status Notifications & Email Log
+    match /notifications/{notificationId} {
+      allow get: if isEmailVerified() &&
+        isValidId(notificationId) &&
+        (existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
+      allow list: if isEmailVerified() &&
+        (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email);
+      allow create: if isEmailVerified() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        incoming().id == notificationId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isBusinessOwner(incoming().businessId) &&
+        exists(/databases/$(database)/documents/tasks/$(incoming().taskId)) &&
+        get(/databases/$(database)/documents/tasks/$(incoming().taskId)).data.businessId == incoming().businessId;
+      allow update: if isEmailVerified() &&
+        isValidNotification(incoming()) &&
+        isValidId(notificationId) &&
+        incoming().id == existing().id &&
+        incoming().businessId == existing().businessId &&
+        incoming().taskId == existing().taskId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action: Client or VA marks notification read
+          ((existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['clientRead', 'updatedAt'])) ||
+          // Action: VA owner updates delivery status after resend
+          (existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['deliveryMode', 'deliveryDetail', 'updatedAt']))
+        );
+      allow delete: if isEmailVerified() &&
+        isValidId(notificationId) &&
+        existing().ownerId == request.auth.uid;
+    }
+
+    // Automation Rules & Email Templates
+    match /automationSettings/{ownerId} {
+      allow get: if isEmailVerified() && isValidId(ownerId) && request.auth.uid == ownerId;
+      allow list: if isEmailVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isEmailVerified() &&
+        isValidId(ownerId) &&
+        request.auth.uid == ownerId &&
+        isValidAutomationSettings(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isEmailVerified() &&
+        isValidAutomationSettings(incoming()) &&
+        isValidId(ownerId) &&
+        request.auth.uid == ownerId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'senderName', 'notifyOnInProgress', 'notifyOnAwaitingFeedback',
+          'notifyOnCompleted', 'inProgressSubject', 'inProgressBody',
+          'awaitingFeedbackSubject', 'awaitingFeedbackBody',
+          'completedSubject', 'completedBody', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Time Entries (Weekly Productivity & Retainer Hour Logs)
+    match /timeEntries/{entryId} {
+      allow get: if isEmailVerified() &&
+        isValidId(entryId) &&
+        (existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
+      allow list: if isEmailVerified() &&
+        (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email);
+      allow create: if isEmailVerified() &&
+        isValidId(entryId) &&
+        isValidTimeEntry(incoming()) &&
+        incoming().id == entryId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isBusinessOwner(incoming().businessId) &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.clientEmail == incoming().clientEmail &&
+        exists(/databases/$(database)/documents/tasks/$(incoming().taskId)) &&
+        get(/databases/$(database)/documents/tasks/$(incoming().taskId)).data.businessId == incoming().businessId;
+      allow update: if false;
+      allow delete: if isEmailVerified() &&
+        isValidId(entryId) &&
+        existing().ownerId == request.auth.uid &&
+        isBusinessOwner(existing().businessId);
+    }
+  }
+}

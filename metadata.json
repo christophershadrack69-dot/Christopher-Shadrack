@@ -1,0 +1,6 @@
+{
+  "name": "Deskline",
+  "description": "Virtual assistant multi-business operations workspace with real-time shared client portals, project milestones, and automated status notifications.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

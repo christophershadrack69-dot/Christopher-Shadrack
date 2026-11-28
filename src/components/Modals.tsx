@@ -1,0 +1,1134 @@
+import { Mail, Trash2, X } from 'lucide-react';
+import { useState } from 'react';
+import type {
+  Business,
+  BusinessStatus,
+  ClientNeed,
+  Milestone,
+  MilestoneStatus,
+  NeedType,
+  NeedUrgency,
+  StatusNotification,
+  Task,
+  TaskPriority,
+  TaskStatus,
+} from '../types';
+import { DeliveryChannelText } from './StatusViews';
+
+interface BusinessModalProps {
+  initial?: Business | null;
+  onClose: () => void;
+  onSave: (data: {
+    name: string;
+    industry: string;
+    clientName: string;
+    clientEmail: string;
+    retainerHoursMonthly: number;
+    hoursLoggedMonthly: number;
+    status: BusinessStatus;
+    summaryNotes: string;
+    autoNotifyOnProgress: boolean;
+    autoNotifyOnFeedback: boolean;
+    autoNotifyOnCompleted: boolean;
+  }) => Promise<void>;
+  onDelete?: (business: Business) => Promise<void>;
+}
+
+export function BusinessModal({
+  initial,
+  onClose,
+  onSave,
+  onDelete,
+}: BusinessModalProps) {
+  const [name, setName] = useState(initial?.name ?? '');
+  const [industry, setIndustry] = useState(initial?.industry ?? '');
+  const [clientName, setClientName] = useState(initial?.clientName ?? '');
+  const [clientEmail, setClientEmail] = useState(initial?.clientEmail ?? '');
+  const [retainerHoursMonthly, setRetainerHoursMonthly] = useState(
+    String(initial?.retainerHoursMonthly ?? 20)
+  );
+  const [hoursLoggedMonthly, setHoursLoggedMonthly] = useState(
+    String(initial?.hoursLoggedMonthly ?? 0)
+  );
+  const [status, setStatus] = useState<BusinessStatus>(initial?.status ?? 'Active');
+  const [summaryNotes, setSummaryNotes] = useState(initial?.summaryNotes ?? '');
+  const [autoNotifyOnProgress, setAutoNotifyOnProgress] = useState(
+    initial?.autoNotifyOnProgress ?? true
+  );
+  const [autoNotifyOnFeedback, setAutoNotifyOnFeedback] = useState(
+    initial?.autoNotifyOnFeedback ?? true
+  );
+  const [autoNotifyOnCompleted, setAutoNotifyOnCompleted] = useState(
+    initial?.autoNotifyOnCompleted ?? true
+  );
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    try {
+      await onSave({
+        name,
+        industry,
+        clientName,
+        clientEmail,
+        retainerHoursMonthly: Number(retainerHoursMonthly) || 0,
+        hoursLoggedMonthly: Number(hoursLoggedMonthly) || 0,
+        status,
+        summaryNotes,
+        autoNotifyOnProgress,
+        autoNotifyOnFeedback,
+        autoNotifyOnCompleted,
+      });
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+      <div className="bg-white border border-slate-200 rounded-lg max-w-xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-slate-900">
+            {initial ? 'Edit Client Business' : 'Add Client Business'}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 text-slate-400 hover:text-slate-700 rounded"
+            aria-label="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Business Name
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={120}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Atelier Botanicals"
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Industry
+              </label>
+              <input
+                type="text"
+                maxLength={80}
+                value={industry}
+                onChange={(e) => setIndustry(e.target.value)}
+                placeholder="E-Commerce, Architecture, SaaS..."
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Primary Client Name
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={120}
+                value={clientName}
+                onChange={(e) => setClientName(e.target.value)}
+                placeholder="Maya Lin"
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Client Email (Portal Access & Updates)
+              </label>
+              <input
+                type="email"
+                required
+                maxLength={200}
+                value={clientEmail}
+                onChange={(e) => setClientEmail(e.target.value)}
+                placeholder="maya@company.com"
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Monthly Retainer (hrs)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={10000}
+                step="0.5"
+                value={retainerHoursMonthly}
+                onChange={(e) => setRetainerHoursMonthly(e.target.value)}
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Hours Logged
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={10000}
+                step="0.25"
+                value={hoursLoggedMonthly}
+                onChange={(e) => setHoursLoggedMonthly(e.target.value)}
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Account Status
+              </label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as BusinessStatus)}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                <option value="Active">Active</option>
+                <option value="Onboarding">Onboarding</option>
+                <option value="Paused">Paused</option>
+                <option value="Archived">Archived</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Scope & Operational Notes
+            </label>
+            <textarea
+              rows={3}
+              maxLength={2000}
+              value={summaryNotes}
+              onChange={(e) => setSummaryNotes(e.target.value)}
+              placeholder="Retainer scope, recurring cadences, communication preferences..."
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+            />
+          </div>
+
+          <div className="border-t border-slate-200 pt-4">
+            <div className="text-xs font-semibold text-slate-900 mb-2">
+              Automated Client Status Notifications
+            </div>
+            <div className="space-y-2">
+              <label className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autoNotifyOnProgress}
+                  onChange={(e) => setAutoNotifyOnProgress(e.target.checked)}
+                  className="rounded border-slate-300 text-blue-700 focus:ring-blue-600"
+                />
+                <span>Send status update when task moves to In Progress</span>
+              </label>
+              <label className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autoNotifyOnFeedback}
+                  onChange={(e) => setAutoNotifyOnFeedback(e.target.checked)}
+                  className="rounded border-slate-300 text-blue-700 focus:ring-blue-600"
+                />
+                <span>Send status update when task moves to Awaiting Feedback</span>
+              </label>
+              <label className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autoNotifyOnCompleted}
+                  onChange={(e) => setAutoNotifyOnCompleted(e.target.checked)}
+                  className="rounded border-slate-300 text-blue-700 focus:ring-blue-600"
+                />
+                <span>Send status update when task moves to Completed</span>
+              </label>
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-slate-200 flex items-center justify-between gap-3">
+            {initial && onDelete ? (
+              <button
+                type="button"
+                onClick={async () => {
+                  setSaving(true);
+                  try {
+                    await onDelete(initial);
+                    onClose();
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 rounded-md transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete Business
+              </button>
+            ) : (
+              <div />
+            )}
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-md disabled:opacity-50"
+              >
+                {saving ? 'Saving...' : initial ? 'Save Changes' : 'Create Business'}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+interface TaskModalProps {
+  businesses: Business[];
+  milestones: Milestone[];
+  defaultBusinessId?: string;
+  initial?: Task | null;
+  prefillFromNeed?: ClientNeed | null;
+  prefillTitle?: string;
+  prefillDetails?: string;
+  onClose: () => void;
+  onSave: (data: {
+    businessId: string;
+    title: string;
+    description: string;
+    status: TaskStatus;
+    priority: TaskPriority;
+    category: string;
+    dueDate: string;
+    estimatedHours: number;
+    loggedHours: number;
+    deliverableUrl: string;
+    milestoneId: string;
+  }) => Promise<void>;
+  onDelete?: (task: Task) => Promise<void>;
+}
+
+export function TaskModal({
+  businesses,
+  milestones,
+  defaultBusinessId,
+  initial,
+  prefillFromNeed,
+  prefillTitle,
+  prefillDetails,
+  onClose,
+  onSave,
+  onDelete,
+}: TaskModalProps) {
+  const [businessId, setBusinessId] = useState(
+    initial?.businessId ?? prefillFromNeed?.businessId ?? defaultBusinessId ?? businesses[0]?.id ?? ''
+  );
+  const [title, setTitle] = useState(
+    initial?.title ?? prefillFromNeed?.title ?? prefillTitle ?? ''
+  );
+  const [description, setDescription] = useState(
+    initial?.description ?? prefillFromNeed?.details ?? prefillDetails ?? ''
+  );
+  const [status, setStatus] = useState<TaskStatus>(initial?.status ?? 'To Do');
+  const [priority, setPriority] = useState<TaskPriority>(
+    initial?.priority ??
+      (prefillFromNeed?.urgency === 'Critical'
+        ? 'Urgent'
+        : prefillFromNeed?.urgency === 'Priority'
+          ? 'High'
+          : 'Medium')
+  );
+  const [category, setCategory] = useState(
+    initial?.category ?? prefillFromNeed?.needType ?? 'Operations'
+  );
+  const [dueDate, setDueDate] = useState(
+    initial?.dueDate ?? new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10)
+  );
+  const [estimatedHours, setEstimatedHours] = useState(String(initial?.estimatedHours ?? 2));
+  const [loggedHours, setLoggedHours] = useState(String(initial?.loggedHours ?? 0));
+  const [deliverableUrl, setDeliverableUrl] = useState(
+    initial?.deliverableUrl ?? prefillFromNeed?.resourceLink ?? ''
+  );
+  const [milestoneId, setMilestoneId] = useState(initial?.milestoneId ?? '');
+  const [saving, setSaving] = useState(false);
+
+  const bizMilestones = milestones.filter((m) => m.businessId === businessId);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!businessId || saving) return;
+    setSaving(true);
+    try {
+      await onSave({
+        businessId,
+        title,
+        description,
+        status,
+        priority,
+        category,
+        dueDate,
+        estimatedHours: Number(estimatedHours) || 0,
+        loggedHours: Number(loggedHours) || 0,
+        deliverableUrl,
+        milestoneId,
+      });
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+      <div className="bg-white border border-slate-200 rounded-lg max-w-xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-slate-900">
+            {initial
+              ? 'Edit Task'
+              : prefillFromNeed
+                ? 'Convert Client Need to Task'
+                : 'New Client Task'}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 text-slate-400 hover:text-slate-700 rounded"
+            aria-label="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Client Business
+              </label>
+              <select
+                required
+                disabled={Boolean(initial)}
+                value={businessId}
+                onChange={(e) => {
+                  setBusinessId(e.target.value);
+                  setMilestoneId('');
+                }}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white disabled:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                {businesses.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Project Milestone (Optional)
+              </label>
+              <select
+                value={milestoneId}
+                onChange={(e) => setMilestoneId(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                <option value="">General Operations (Unassigned)</option>
+                {bizMilestones.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Task Title
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={180}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Prepare monthly executive KPI briefing"
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Description & Checklist Notes
+            </label>
+            <textarea
+              rows={3}
+              maxLength={2000}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Steps, context, and deliverables expected..."
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Status
+              </label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as TaskStatus)}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                <option value="To Do">To Do</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Awaiting Feedback">Awaiting Feedback</option>
+                <option value="Completed">Completed</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Priority
+              </label>
+              <select
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as TaskPriority)}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                <option value="Low">Low</option>
+                <option value="Medium">Medium</option>
+                <option value="High">High</option>
+                <option value="Urgent">Urgent</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Due Date
+              </label>
+              <input
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Category
+              </label>
+              <input
+                type="text"
+                maxLength={60}
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                placeholder="Operations"
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Est. Hours
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={1000}
+                step="0.25"
+                value={estimatedHours}
+                onChange={(e) => setEstimatedHours(e.target.value)}
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Logged Hours
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={1000}
+                step="0.25"
+                value={loggedHours}
+                onChange={(e) => setLoggedHours(e.target.value)}
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Deliverable Link (Optional)
+            </label>
+            <input
+              type="url"
+              maxLength={500}
+              value={deliverableUrl}
+              onChange={(e) => setDeliverableUrl(e.target.value)}
+              placeholder="https://docs.google.com/..."
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+            />
+          </div>
+
+          <div className="pt-4 border-t border-slate-200 flex items-center justify-between gap-3">
+            {initial && onDelete ? (
+              <button
+                type="button"
+                onClick={async () => {
+                  setSaving(true);
+                  try {
+                    await onDelete(initial);
+                    onClose();
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 rounded-md transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete Task
+              </button>
+            ) : (
+              <div />
+            )}
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-md disabled:opacity-50"
+              >
+                {saving ? 'Saving...' : initial ? 'Save Task' : 'Create Task'}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+interface MilestoneModalProps {
+  businesses: Business[];
+  defaultBusinessId?: string;
+  initial?: Milestone | null;
+  onClose: () => void;
+  onSave: (data: {
+    businessId: string;
+    title: string;
+    description: string;
+    startDate: string;
+    targetDate: string;
+    status: MilestoneStatus;
+  }) => Promise<void>;
+  onDelete?: (milestone: Milestone) => Promise<void>;
+}
+
+export function MilestoneModal({
+  businesses,
+  defaultBusinessId,
+  initial,
+  onClose,
+  onSave,
+  onDelete,
+}: MilestoneModalProps) {
+  const [businessId, setBusinessId] = useState(
+    initial?.businessId ?? defaultBusinessId ?? businesses[0]?.id ?? ''
+  );
+  const [title, setTitle] = useState(initial?.title ?? '');
+  const [description, setDescription] = useState(initial?.description ?? '');
+  const [startDate, setStartDate] = useState(
+    initial?.startDate ?? new Date().toISOString().slice(0, 10)
+  );
+  const [targetDate, setTargetDate] = useState(
+    initial?.targetDate ?? new Date(Date.now() + 21 * 86400000).toISOString().slice(0, 10)
+  );
+  const [status, setStatus] = useState<MilestoneStatus>(initial?.status ?? 'Planned');
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!businessId || saving) return;
+    setSaving(true);
+    try {
+      await onSave({
+        businessId,
+        title,
+        description,
+        startDate,
+        targetDate,
+        status,
+      });
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+      <div className="bg-white border border-slate-200 rounded-lg max-w-lg w-full">
+        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-slate-900">
+            {initial ? 'Edit Project Milestone' : 'New Project Milestone'}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 text-slate-400 hover:text-slate-700 rounded"
+            aria-label="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Client Business
+            </label>
+            <select
+              required
+              disabled={Boolean(initial)}
+              value={businessId}
+              onChange={(e) => setBusinessId(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white disabled:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+            >
+              {businesses.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Milestone Title
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={140}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Q1 Brand & Operations Rollout"
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Outcome Summary
+            </label>
+            <textarea
+              rows={3}
+              maxLength={1500}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Key deliverables and target outcome..."
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Start Date
+              </label>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Target Date
+              </label>
+              <input
+                type="date"
+                value={targetDate}
+                onChange={(e) => setTargetDate(e.target.value)}
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Status
+              </label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as MilestoneStatus)}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                <option value="Planned">Planned</option>
+                <option value="In Progress">In Progress</option>
+                <option value="At Risk">At Risk</option>
+                <option value="Completed">Completed</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
+            {initial && onDelete ? (
+              <button
+                type="button"
+                onClick={async () => {
+                  setSaving(true);
+                  try {
+                    await onDelete(initial);
+                    onClose();
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 rounded-md"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete
+              </button>
+            ) : (
+              <div />
+            )}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-md disabled:opacity-50"
+              >
+                {saving ? 'Saving...' : initial ? 'Save Milestone' : 'Create Milestone'}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+interface NeedModalProps {
+  businesses: Business[];
+  defaultBusinessId?: string;
+  prefillTitle?: string;
+  prefillDetails?: string;
+  onClose: () => void;
+  onSave: (data: {
+    businessId: string;
+    title: string;
+    details: string;
+    needType: NeedType;
+    urgency: NeedUrgency;
+    resourceLink: string;
+  }) => Promise<void>;
+}
+
+export function NeedModal({
+  businesses,
+  defaultBusinessId,
+  prefillTitle,
+  prefillDetails,
+  onClose,
+  onSave,
+}: NeedModalProps) {
+  const [businessId, setBusinessId] = useState(
+    defaultBusinessId ?? businesses[0]?.id ?? ''
+  );
+  const [title, setTitle] = useState(prefillTitle ?? '');
+  const [details, setDetails] = useState(prefillDetails ?? '');
+  const [needType, setNeedType] = useState<NeedType>('Request');
+  const [urgency, setUrgency] = useState<NeedUrgency>('Normal');
+  const [resourceLink, setResourceLink] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!businessId || saving) return;
+    setSaving(true);
+    try {
+      await onSave({
+        businessId,
+        title,
+        details,
+        needType,
+        urgency,
+        resourceLink,
+      });
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+      <div className="bg-white border border-slate-200 rounded-lg max-w-lg w-full">
+        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-slate-900">
+            Log Client Need / Requirement
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 text-slate-400 hover:text-slate-700 rounded"
+            aria-label="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Client Business
+            </label>
+            <select
+              required
+              value={businessId}
+              onChange={(e) => setBusinessId(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+            >
+              {businesses.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Need Summary
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={180}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g., Weekly Monday invoice reconciliation SOP"
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Type
+              </label>
+              <select
+                value={needType}
+                onChange={(e) => setNeedType(e.target.value as NeedType)}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                <option value="Request">Request</option>
+                <option value="Recurring Need">Recurring Need</option>
+                <option value="Access & Assets">Access & Assets</option>
+                <option value="SOP / Workflow">SOP / Workflow</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Urgency
+              </label>
+              <select
+                value={urgency}
+                onChange={(e) => setUrgency(e.target.value as NeedUrgency)}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                <option value="Normal">Normal</option>
+                <option value="Priority">Priority</option>
+                <option value="Critical">Critical</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Details & Instructions
+            </label>
+            <textarea
+              rows={3}
+              maxLength={2000}
+              value={details}
+              onChange={(e) => setDetails(e.target.value)}
+              placeholder="Tools involved, login notes, or cadence details..."
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Resource / Doc Link (Optional)
+            </label>
+            <input
+              type="url"
+              maxLength={500}
+              value={resourceLink}
+              onChange={(e) => setResourceLink(e.target.value)}
+              placeholder="https://..."
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+            />
+          </div>
+
+          <div className="pt-4 border-t border-slate-200 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-md disabled:opacity-50"
+            >
+              {saving ? 'Saving...' : 'Save Need'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+interface NotificationPreviewModalProps {
+  notification: StatusNotification;
+  onSendViaGmail?: (notification: StatusNotification) => void;
+  onClose: () => void;
+}
+
+export function NotificationPreviewModal({
+  notification,
+  onSendViaGmail,
+  onClose,
+}: NotificationPreviewModalProps) {
+  const mailtoHref = `mailto:${encodeURIComponent(notification.clientEmail)}?subject=${encodeURIComponent(notification.subject)}&body=${encodeURIComponent(notification.messageBody)}`;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+      <div className="bg-white border border-slate-200 rounded-lg max-w-lg w-full">
+        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Automated Status Update
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {notification.businessName} · To {notification.clientEmail}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 text-slate-400 hover:text-slate-700 rounded"
+            aria-label="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-4">
+          <div className="flex items-center justify-between text-xs text-slate-600 pb-3 border-b border-slate-200">
+            <DeliveryChannelText mode={notification.deliveryMode} />
+            <span>
+              {notification.previousStatus} → {notification.newStatus}
+            </span>
+          </div>
+
+          <div>
+            <div className="text-xs font-medium text-slate-500">Subject</div>
+            <div className="mt-1 text-sm font-semibold text-slate-900">
+              {notification.subject}
+            </div>
+          </div>
+
+          <div>
+            <div className="text-xs font-medium text-slate-500">Message Body</div>
+            <div className="mt-1.5 p-4 bg-slate-50 border border-slate-200 rounded-md text-sm text-slate-800 whitespace-pre-line leading-relaxed">
+              {notification.messageBody}
+            </div>
+          </div>
+
+          <div className="text-xs text-slate-500">
+            Delivery note: {notification.deliveryDetail}
+          </div>
+
+          <div className="pt-3 border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
+              {onSendViaGmail && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onSendViaGmail(notification);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-md transition-colors"
+                >
+                  <Mail className="w-3.5 h-3.5" />
+                  Send via Gmail
+                </button>
+              )}
+              <a
+                href={mailtoHref}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5" />
+                Open in Mail App
+              </a>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-md"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
