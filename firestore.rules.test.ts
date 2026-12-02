@@ -104,4 +104,27 @@ export const DIRTY_DOZEN_PAYLOADS = [
     payload: { id: 'te_forged', businessId: 'biz_owned_by_A', taskId: 'task_1', ownerId: 'clientUid', hours: 5 },
     expected: 'PERMISSION_DENIED',
   },
+  {
+    name: '14. Client Spoofing VA Sender Role on /messages',
+    operation: 'create',
+    path: '/messages/msg_spoof',
+    actor: { uid: 'clientUid', email: 'client@acme.com', email_verified: true },
+    payload: { id: 'msg_spoof', businessId: 'biz_owned_by_A', ownerId: 'userA', senderRole: 'va', messageType: 'deliverable', body: 'Forged' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '15. Non-Admin Self-Escalation on /admins/{uid}',
+    operation: 'create',
+    path: '/admins/userB',
+    actor: { uid: 'userB', email: 'b@example.com', email_verified: true },
+    payload: { uid: 'userB', email: 'b@example.com', displayName: 'User B', role: 'super_admin', isActive: true, grantedByUid: 'userB' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '16. Client Reading Deletion Backup /clientBackups/{backupId}',
+    operation: 'get',
+    path: '/clientBackups/backup_1',
+    actor: { uid: 'clientUid', email: 'client@acme.com', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
 ];

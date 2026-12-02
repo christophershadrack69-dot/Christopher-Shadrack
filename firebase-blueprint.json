@@ -32,6 +32,37 @@
           "enum": ["va", "client"],
           "description": "Preferred workspace mode."
         },
+        "businessName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Virtual assistant studio or business name."
+        },
+        "contactEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200,
+          "description": "Preferred public contact or reply-to email."
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Phone, WhatsApp, or M-Pesa contact number."
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "City, country, or timezone."
+        },
+        "website": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Website or booking link."
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Short availability note or contact bio."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -42,6 +73,63 @@
         }
       },
       "required": ["uid", "displayName", "email", "rolePreference", "createdAt", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Platform administrator and super admin role assignments keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the admin user."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200,
+          "description": "Verified email address of the admin."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Display name of the admin."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin"],
+          "description": "Platform super admin tier."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether this admin assignment is currently active."
+        },
+        "grantedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the super admin who granted this role."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "role",
+        "isActive",
+        "grantedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "Business": {
       "title": "Business",
@@ -82,6 +170,36 @@
           "maxLength": 200,
           "description": "Client email for automated status emails and shared portal access."
         },
+        "clientWhatsapp": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Client WhatsApp phone number in international format."
+        },
+        "vaWhatsapp": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "VA WhatsApp phone number shared with the client on their portal."
+        },
+        "metricoolUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Client Metricool brand workspace, planner, or analytics report URL."
+        },
+        "metricoolBrandName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Metricool brand label or primary social handle for this client."
+        },
+        "metricoolChannels": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Comma-separated social media channels managed in Metricool."
+        },
+        "metricoolStatus": {
+          "type": "string",
+          "enum": ["Connected", "Needs Setup", "Paused"],
+          "description": "Metricool brand connection and management status."
+        },
         "avatarUrl": {
           "type": "string",
           "maxLength": 500
@@ -108,6 +226,18 @@
         },
         "autoNotifyOnCompleted": {
           "type": "boolean"
+        },
+        "selectedServiceId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "selectedServiceName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["monthly", "per_task", "per_hour"]
         },
         "createdAt": {
           "type": "string",
@@ -653,16 +783,849 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "ServicePackage": {
+      "title": "ServicePackage",
+      "description": "Virtual assistant service tier (Basic, Standard, Premium, or Custom) with USD/KES pricing and billing cadence.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["Basic", "Standard", "Premium", "Custom"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "features": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "priceUsd": {
+          "type": "number"
+        },
+        "priceKes": {
+          "type": "number"
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["monthly", "per_task", "per_hour"]
+        },
+        "includedHoursMonthly": {
+          "type": "number"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "tier",
+        "description",
+        "features",
+        "priceUsd",
+        "priceKes",
+        "billingCycle",
+        "includedHoursMonthly",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Scheduled consultation or meeting between a client and their virtual assistant.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "clientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "meetingType": {
+          "type": "string",
+          "enum": ["Consultation", "Kickoff Call", "Weekly Sync", "Strategy Review"]
+        },
+        "scheduledDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "scheduledTime": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "durationMinutes": {
+          "type": "number"
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "meetingLink": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Requested", "Confirmed", "Rescheduled", "Completed", "Cancelled"]
+        },
+        "requestedBy": {
+          "type": "string",
+          "enum": ["va", "client"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "businessId",
+        "businessName",
+        "ownerId",
+        "clientName",
+        "clientEmail",
+        "title",
+        "meetingType",
+        "scheduledDate",
+        "scheduledTime",
+        "durationMinutes",
+        "details",
+        "status",
+        "requestedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Service subscription or invoice payment record supporting Card, Bank Transfer, and M-Pesa.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "clientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "serviceId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "serviceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "amount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD", "KES"]
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["monthly", "per_task", "per_hour"]
+        },
+        "billingPeriod": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["M-Pesa", "Card", "Bank Transfer"]
+        },
+        "mpesaPhone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "referenceCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Paid", "Failed", "Refunded"]
+        },
+        "paidDate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "businessId",
+        "businessName",
+        "ownerId",
+        "clientName",
+        "clientEmail",
+        "serviceName",
+        "amount",
+        "currency",
+        "billingCycle",
+        "billingPeriod",
+        "paymentMethod",
+        "referenceCode",
+        "status",
+        "paidDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClientMessage": {
+      "title": "ClientMessage",
+      "description": "Direct real-time communication and deliverable handover message isolated per client business.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["va", "client"]
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "senderEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "messageType": {
+          "type": "string",
+          "enum": ["message", "deliverable"]
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "attachmentUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "attachmentLabel": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "taskId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "taskTitle": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "readByRecipient": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "businessId",
+        "businessName",
+        "ownerId",
+        "clientEmail",
+        "senderRole",
+        "senderName",
+        "senderEmail",
+        "messageType",
+        "body",
+        "readByRecipient",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClientBackup": {
+      "title": "ClientBackup",
+      "description": "Automatic snapshot of a deleted client business and record counts for one-click recovery.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "clientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deletedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deletedByEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "reason": {
+          "type": "string",
+          "enum": ["manual_delete", "clear_all"]
+        },
+        "businessData": {
+          "type": "object"
+        },
+        "counts": {
+          "type": "object"
+        },
+        "totalRecords": {
+          "type": "number"
+        },
+        "restoredAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "businessId",
+        "businessName",
+        "clientName",
+        "clientEmail",
+        "ownerId",
+        "deletedByUid",
+        "deletedByEmail",
+        "reason",
+        "businessData",
+        "counts",
+        "totalRecords",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClientBackupRecord": {
+      "title": "ClientBackupRecord",
+      "description": "Individual backed-up child document belonging to a deleted client business.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "backupId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "collectionName": {
+          "type": "string",
+          "enum": [
+            "tasks",
+            "milestones",
+            "needs",
+            "appointments",
+            "payments",
+            "messages",
+            "notifications",
+            "timeEntries",
+            "socialAccounts",
+            "vaWorkItems",
+            "ecommerceStores"
+          ]
+        },
+        "docId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "data": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "backupId",
+        "ownerId",
+        "businessId",
+        "collectionName",
+        "docId",
+        "data",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SocialAccount": {
+      "title": "SocialAccount",
+      "description": "Social media profile or channel managed for a client business across any platform.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Social media platform name (e.g., Instagram, TikTok, LinkedIn, X, YouTube, or custom)."
+        },
+        "handle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Account handle, page name, or channel identifier."
+        },
+        "profileUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Active", "Needs Access", "Audit Required", "Paused"]
+        },
+        "postingCadence": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "followersCount": {
+          "type": "number"
+        },
+        "accessMethod": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "contentPillars": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "lastPostedDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "businessId",
+        "businessName",
+        "ownerId",
+        "clientEmail",
+        "platform",
+        "handle",
+        "status",
+        "followersCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VaWorkItem": {
+      "title": "VaWorkItem",
+      "description": "Specialist Virtual Assistant department deliverable item linked to a client business.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "vaType": {
+          "type": "string",
+          "enum": [
+            "ecommerce_management",
+            "social_media_marketing",
+            "calendar_inbox_management",
+            "website_seo_growth",
+            "client_crm_followups",
+            "finance_bookkeeping_admin",
+            "graphics_video_content",
+            "research_sop_documentation"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "deliverableTool": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Backlog", "Active", "Waiting Client", "Delivered", "Paused"]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["Low", "Medium", "High", "Urgent"]
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "businessId",
+        "businessName",
+        "ownerId",
+        "clientEmail",
+        "vaType",
+        "title",
+        "deliverableTool",
+        "status",
+        "priority",
+        "dueDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EcommerceStore": {
+      "title": "EcommerceStore",
+      "description": "Connected WooCommerce or Shopify storefront for a client business.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["woocommerce", "shopify"]
+        },
+        "storeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "storeUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "adminEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Connected", "Needs Credentials", "Setup Pending", "Paused"]
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "monthlyOrdersTarget": {
+          "type": "number"
+        },
+        "lastSyncAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "lastSyncSummary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "businessId",
+        "businessName",
+        "ownerId",
+        "clientEmail",
+        "platform",
+        "storeName",
+        "storeUrl",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private user profiles isolated to the profile owner."
+      "description": "Private user profiles isolated to the profile owner and accessible to super admins."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Platform super admin role records keyed by Firebase Auth UID."
     },
     "/businesses/{businessId}": {
       "schema": { "$ref": "#/entities/Business" },
       "description": "Client businesses managed by the VA owner and viewable by the assigned clientEmail."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServicePackage" },
+      "description": "VA service packages (Basic, Standard, Premium, Custom) readable by active clients for selection."
     },
     "/tasks/{taskId}": {
       "schema": { "$ref": "#/entities/Task" },
@@ -676,6 +1639,18 @@
       "schema": { "$ref": "#/entities/ClientNeed" },
       "description": "Client requests, recurring needs, SOPs, and required assets linked to a business."
     },
+    "/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "Client consultations and meetings scheduled per business."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Service subscription and task payment history per business."
+    },
+    "/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ClientMessage" },
+      "description": "Direct VA-client communication and deliverable handovers scoped per business."
+    },
     "/notifications/{notificationId}": {
       "schema": { "$ref": "#/entities/StatusNotification" },
       "description": "Automated status updates and email dispatch records triggered by task status transitions."
@@ -687,6 +1662,26 @@
     "/timeEntries/{entryId}": {
       "schema": { "$ref": "#/entities/TimeEntry" },
       "description": "Dated work-hour entries per task and business used for weekly productivity analytics."
+    },
+    "/socialAccounts/{accountId}": {
+      "schema": { "$ref": "#/entities/SocialAccount" },
+      "description": "Client social media accounts across any platform managed by the VA."
+    },
+    "/vaWorkItems/{itemId}": {
+      "schema": { "$ref": "#/entities/VaWorkItem" },
+      "description": "Department-specific Virtual Assistant deliverables linked to client businesses."
+    },
+    "/ecommerceStores/{storeId}": {
+      "schema": { "$ref": "#/entities/EcommerceStore" },
+      "description": "Client WooCommerce and Shopify storefronts managed by the VA."
+    },
+    "/clientBackups/{backupId}": {
+      "schema": { "$ref": "#/entities/ClientBackup" },
+      "description": "Automatic snapshot metadata created whenever a client business is deleted."
+    },
+    "/clientBackups/{backupId}/records/{recordId}": {
+      "schema": { "$ref": "#/entities/ClientBackupRecord" },
+      "description": "Backed-up child records (tasks, milestones, needs, appointments, payments, messages, notifications, timeEntries, socialAccounts, vaWorkItems, ecommerceStores) for a deleted client."
     }
   }
 }

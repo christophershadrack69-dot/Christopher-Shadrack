@@ -1,11 +1,12 @@
 {
-  "projectId": "named-avenue-t3kqt",
-  "appId": "1:826119293140:web:523bc9435caf8e62da9341",
-  "apiKey": "AIzaSyA7N1xrIq12nVHqM7Ts29PhUaOQjWnbpmk",
-  "authDomain": "named-avenue-t3kqt.firebaseapp.com",
-  "storageBucket": "named-avenue-t3kqt.firebasestorage.app",
-  "messagingSenderId": "826119293140",
+  "projectId": "gen-lang-client-0296774118",
+  "appId": "1:1082133999725:web:121668ad935edc77e44f64",
+  "apiKey": "AIzaSyBbUiAy4fh2LafKQZshxgIVJP2o4B-k4Rw",
+  "authDomain": "gen-lang-client-0296774118.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-c8f41d67-8978-46c7-b2a4-6035ab133f1f",
+  "storageBucket": "gen-lang-client-0296774118.firebasestorage.app",
+  "messagingSenderId": "1082133999725",
   "measurementId": "",
-  "oAuthClientId": "826119293140-e3cd7o88nfb963471pj319f4dg8fitag.apps.googleusercontent.com",
+  "oAuthClientId": "1082133999725-5m9lhh9r1o77f6vsudkie0udcikgnetd.apps.googleusercontent.com",
   "recaptchaSiteKey": ""
 }

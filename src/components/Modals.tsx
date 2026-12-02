@@ -1,28 +1,45 @@
-import { Mail, Trash2, X } from 'lucide-react';
+import { Mail, MessageCircle, PackageCheck, Phone, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
-import type {
-  Business,
-  BusinessStatus,
-  ClientNeed,
-  Milestone,
-  MilestoneStatus,
-  NeedType,
-  NeedUrgency,
-  StatusNotification,
-  Task,
-  TaskPriority,
-  TaskStatus,
+import {
+  buildWhatsappDeliverableMessage,
+  buildWhatsappUrl,
+} from '../lib/whatsapp';
+import {
+  formatBillingCycleLabel,
+  formatTaskStatusLabel,
+  type BillingCycle,
+  type Business,
+  type BusinessStatus,
+  type ClientNeed,
+  type MetricoolStatus,
+  type Milestone,
+  type MilestoneStatus,
+  type NeedType,
+  type NeedUrgency,
+  type ServicePackage,
+  type StatusNotification,
+  type Task,
+  type TaskPriority,
+  type TaskStatus,
 } from '../types';
 import { DeliveryChannelText } from './StatusViews';
 
 interface BusinessModalProps {
   initial?: Business | null;
+  services?: ServicePackage[];
+  defaultVaWhatsapp?: string;
   onClose: () => void;
   onSave: (data: {
     name: string;
     industry: string;
     clientName: string;
     clientEmail: string;
+    clientWhatsapp: string;
+    vaWhatsapp: string;
+    metricoolUrl: string;
+    metricoolBrandName: string;
+    metricoolChannels: string;
+    metricoolStatus: MetricoolStatus;
     retainerHoursMonthly: number;
     hoursLoggedMonthly: number;
     status: BusinessStatus;
@@ -30,12 +47,17 @@ interface BusinessModalProps {
     autoNotifyOnProgress: boolean;
     autoNotifyOnFeedback: boolean;
     autoNotifyOnCompleted: boolean;
+    selectedServiceId?: string;
+    selectedServiceName?: string;
+    billingCycle?: BillingCycle;
   }) => Promise<void>;
   onDelete?: (business: Business) => Promise<void>;
 }
 
 export function BusinessModal({
   initial,
+  services = [],
+  defaultVaWhatsapp = '',
   onClose,
   onSave,
   onDelete,
@@ -44,6 +66,26 @@ export function BusinessModal({
   const [industry, setIndustry] = useState(initial?.industry ?? '');
   const [clientName, setClientName] = useState(initial?.clientName ?? '');
   const [clientEmail, setClientEmail] = useState(initial?.clientEmail ?? '');
+  const [clientWhatsapp, setClientWhatsapp] = useState(initial?.clientWhatsapp ?? '');
+  const [vaWhatsapp, setVaWhatsapp] = useState(
+    initial ? initial.vaWhatsapp ?? '' : defaultVaWhatsapp
+  );
+  const [metricoolBrandName, setMetricoolBrandName] = useState(
+    initial?.metricoolBrandName ?? ''
+  );
+  const [metricoolUrl, setMetricoolUrl] = useState(initial?.metricoolUrl ?? '');
+  const [metricoolChannels, setMetricoolChannels] = useState(
+    initial?.metricoolChannels ?? ''
+  );
+  const [metricoolStatus, setMetricoolStatus] = useState<MetricoolStatus>(
+    initial?.metricoolStatus ?? 'Needs Setup'
+  );
+  const [selectedServiceId, setSelectedServiceId] = useState(
+    initial?.selectedServiceId ?? ''
+  );
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>(
+    initial?.billingCycle ?? 'monthly'
+  );
   const [retainerHoursMonthly, setRetainerHoursMonthly] = useState(
     String(initial?.retainerHoursMonthly ?? 20)
   );
@@ -63,16 +105,32 @@ export function BusinessModal({
   );
   const [saving, setSaving] = useState(false);
 
+  const handleServiceChange = (nextId: string) => {
+    setSelectedServiceId(nextId);
+    const svc = services.find((s) => s.id === nextId);
+    if (svc) {
+      setBillingCycle(svc.billingCycle);
+      setRetainerHoursMonthly(String(svc.includedHoursMonthly));
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
     setSaving(true);
     try {
+      const svc = services.find((s) => s.id === selectedServiceId);
       await onSave({
         name,
         industry,
         clientName,
         clientEmail,
+        clientWhatsapp,
+        vaWhatsapp,
+        metricoolUrl,
+        metricoolBrandName,
+        metricoolChannels,
+        metricoolStatus,
         retainerHoursMonthly: Number(retainerHoursMonthly) || 0,
         hoursLoggedMonthly: Number(hoursLoggedMonthly) || 0,
         status,
@@ -80,6 +138,9 @@ export function BusinessModal({
         autoNotifyOnProgress,
         autoNotifyOnFeedback,
         autoNotifyOnCompleted,
+        selectedServiceId: svc ? svc.id : '',
+        selectedServiceName: svc ? svc.name : '',
+        billingCycle,
       });
       onClose();
     } finally {
@@ -87,27 +148,30 @@ export function BusinessModal({
     }
   };
 
+  const inputClass =
+    'w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600';
+
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-      <div className="bg-white border border-slate-200 rounded-lg max-w-xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-900">
+    <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-slate-950/75 flex items-center justify-center p-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
             {initial ? 'Edit Client Business' : 'Add Client Business'}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-700 rounded"
+            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Business Name
               </label>
               <input
@@ -116,12 +180,12 @@ export function BusinessModal({
                 maxLength={120}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Atelier Botanicals"
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+                placeholder="e.g., Savannah Roasters Ltd"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Industry
               </label>
               <input
@@ -130,14 +194,14 @@ export function BusinessModal({
                 value={industry}
                 onChange={(e) => setIndustry(e.target.value)}
                 placeholder="E-Commerce, Architecture, SaaS..."
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className={inputClass}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Primary Client Name
               </label>
               <input
@@ -146,13 +210,13 @@ export function BusinessModal({
                 maxLength={120}
                 value={clientName}
                 onChange={(e) => setClientName(e.target.value)}
-                placeholder="Maya Lin"
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+                placeholder="e.g., Jane Doe"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Client Email (Portal Access & Updates)
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Client Email (Portal Access &amp; Updates)
               </label>
               <input
                 type="email"
@@ -160,15 +224,147 @@ export function BusinessModal({
                 maxLength={200}
                 value={clientEmail}
                 onChange={(e) => setClientEmail(e.target.value)}
-                placeholder="maya@company.com"
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+                placeholder="client@company.com"
+                className={inputClass}
               />
             </div>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Client WhatsApp # (Optional)
+              </label>
+              <div className="relative">
+                <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="tel"
+                  maxLength={40}
+                  value={clientWhatsapp}
+                  onChange={(e) => setClientWhatsapp(e.target.value)}
+                  placeholder="+254712345678"
+                  className={`${inputClass} pl-8 font-mono tabular-nums`}
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Your VA WhatsApp on Portal (Optional)
+              </label>
+              <div className="relative">
+                <MessageCircle className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="tel"
+                  maxLength={40}
+                  value={vaWhatsapp}
+                  onChange={(e) => setVaWhatsapp(e.target.value)}
+                  placeholder={defaultVaWhatsapp || '+254712345678'}
+                  className={`${inputClass} pl-8 font-mono tabular-nums`}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Metricool Brand Name (Optional)
+              </label>
+              <input
+                type="text"
+                maxLength={120}
+                value={metricoolBrandName}
+                onChange={(e) => setMetricoolBrandName(e.target.value)}
+                placeholder="e.g., Savannah Roasters Social"
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Metricool Status
+              </label>
+              <select
+                value={metricoolStatus}
+                onChange={(e) =>
+                  setMetricoolStatus(e.target.value as MetricoolStatus)
+                }
+                className={inputClass}
+              >
+                <option value="Needs Setup">Needs Setup</option>
+                <option value="Connected">Connected</option>
+                <option value="Paused">Paused</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Metricool Brand / Report URL (Optional)
+              </label>
+              <input
+                type="url"
+                maxLength={500}
+                value={metricoolUrl}
+                onChange={(e) => setMetricoolUrl(e.target.value)}
+                placeholder="https://app.metricool.com/..."
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Metricool Channels (Optional)
+              </label>
+              <input
+                type="text"
+                maxLength={200}
+                value={metricoolChannels}
+                onChange={(e) => setMetricoolChannels(e.target.value)}
+                placeholder="Instagram, LinkedIn, TikTok"
+                className={inputClass}
+              />
+            </div>
+          </div>
+
+          {services.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Service Package
+                </label>
+                <select
+                  value={selectedServiceId}
+                  onChange={(e) => handleServiceChange(e.target.value)}
+                  className={inputClass}
+                >
+                  <option value="">Custom Retainer</option>
+                  {services.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} (${s.priceUsd} / {formatBillingCycleLabel(s.billingCycle)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Billing Cadence
+                </label>
+                <select
+                  value={billingCycle}
+                  onChange={(e) => setBillingCycle(e.target.value as BillingCycle)}
+                  className={inputClass}
+                >
+                  <option value="monthly">Monthly</option>
+                  <option value="per_task">Per Task</option>
+                  <option value="per_hour">Per Hour</option>
+                </select>
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Monthly Retainer (hrs)
               </label>
               <input
@@ -178,11 +374,11 @@ export function BusinessModal({
                 step="0.5"
                 value={retainerHoursMonthly}
                 onChange={(e) => setRetainerHoursMonthly(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className={`${inputClass} font-mono tabular-nums`}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Hours Logged
               </label>
               <input
@@ -192,17 +388,17 @@ export function BusinessModal({
                 step="0.25"
                 value={hoursLoggedMonthly}
                 onChange={(e) => setHoursLoggedMonthly(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className={`${inputClass} font-mono tabular-nums`}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Account Status
               </label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as BusinessStatus)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className={inputClass}
               >
                 <option value="Active">Active</option>
                 <option value="Onboarding">Onboarding</option>
@@ -213,8 +409,8 @@ export function BusinessModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              Scope & Operational Notes
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Scope &amp; Operational Notes
             </label>
             <textarea
               rows={3}
@@ -222,46 +418,46 @@ export function BusinessModal({
               value={summaryNotes}
               onChange={(e) => setSummaryNotes(e.target.value)}
               placeholder="Retainer scope, recurring cadences, communication preferences..."
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className={inputClass}
             />
           </div>
 
-          <div className="border-t border-slate-200 pt-4">
-            <div className="text-xs font-semibold text-slate-900 mb-2">
+          <div className="border-t border-slate-200 dark:border-slate-800 pt-4">
+            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 mb-2">
               Automated Client Status Notifications
             </div>
             <div className="space-y-2">
-              <label className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+              <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={autoNotifyOnProgress}
                   onChange={(e) => setAutoNotifyOnProgress(e.target.checked)}
-                  className="rounded border-slate-300 text-blue-700 focus:ring-blue-600"
+                  className="rounded border-slate-300 dark:border-slate-600 text-blue-700 focus:ring-blue-600"
                 />
-                <span>Send status update when task moves to In Progress</span>
+                <span>Send status update when task moves to In progress</span>
               </label>
-              <label className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+              <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={autoNotifyOnFeedback}
                   onChange={(e) => setAutoNotifyOnFeedback(e.target.checked)}
-                  className="rounded border-slate-300 text-blue-700 focus:ring-blue-600"
+                  className="rounded border-slate-300 dark:border-slate-600 text-blue-700 focus:ring-blue-600"
                 />
-                <span>Send status update when task moves to Awaiting Feedback</span>
+                <span>Send status update when task moves to Waiting</span>
               </label>
-              <label className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+              <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={autoNotifyOnCompleted}
                   onChange={(e) => setAutoNotifyOnCompleted(e.target.checked)}
-                  className="rounded border-slate-300 text-blue-700 focus:ring-blue-600"
+                  className="rounded border-slate-300 dark:border-slate-600 text-blue-700 focus:ring-blue-600"
                 />
                 <span>Send status update when task moves to Completed</span>
               </label>
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-200 flex items-center justify-between gap-3">
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
             {initial && onDelete ? (
               <button
                 type="button"
@@ -274,27 +470,27 @@ export function BusinessModal({
                     setSaving(false);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 rounded-md transition-colors"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 rounded-md transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Delete Business
               </button>
             ) : (
-              <div />
+              <div className="hidden sm:block" />
             )}
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-md"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-md disabled:opacity-50"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-md disabled:opacity-50"
               >
                 {saving ? 'Saving...' : initial ? 'Save Changes' : 'Create Business'}
               </button>
@@ -314,6 +510,7 @@ interface TaskModalProps {
   prefillFromNeed?: ClientNeed | null;
   prefillTitle?: string;
   prefillDetails?: string;
+  prefillDueDate?: string;
   onClose: () => void;
   onSave: (data: {
     businessId: string;
@@ -339,6 +536,7 @@ export function TaskModal({
   prefillFromNeed,
   prefillTitle,
   prefillDetails,
+  prefillDueDate,
   onClose,
   onSave,
   onDelete,
@@ -365,7 +563,9 @@ export function TaskModal({
     initial?.category ?? prefillFromNeed?.needType ?? 'Operations'
   );
   const [dueDate, setDueDate] = useState(
-    initial?.dueDate ?? new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10)
+    initial?.dueDate ??
+      prefillDueDate ??
+      new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10)
   );
   const [estimatedHours, setEstimatedHours] = useState(String(initial?.estimatedHours ?? 2));
   const [loggedHours, setLoggedHours] = useState(String(initial?.loggedHours ?? 0));
@@ -401,11 +601,14 @@ export function TaskModal({
     }
   };
 
+  const inputClass =
+    'w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600';
+
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-      <div className="bg-white border border-slate-200 rounded-lg max-w-xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-900">
+    <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-slate-950/75 flex items-center justify-center p-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
             {initial
               ? 'Edit Task'
               : prefillFromNeed
@@ -415,17 +618,17 @@ export function TaskModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-700 rounded"
+            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Client Business
               </label>
               <select
@@ -436,7 +639,7 @@ export function TaskModal({
                   setBusinessId(e.target.value);
                   setMilestoneId('');
                 }}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white disabled:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className={`${inputClass} disabled:bg-slate-100 dark:disabled:bg-slate-800/60`}
               >
                 {businesses.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -447,13 +650,13 @@ export function TaskModal({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Project Milestone (Optional)
               </label>
               <select
                 value={milestoneId}
                 onChange={(e) => setMilestoneId(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className={inputClass}
               >
                 <option value="">General Operations (Unassigned)</option>
                 {bizMilestones.map((m) => (
@@ -466,7 +669,7 @@ export function TaskModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Task Title
             </label>
             <input
@@ -476,13 +679,13 @@ export function TaskModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Prepare monthly executive KPI briefing"
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className={inputClass}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              Description & Checklist Notes
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Description &amp; Checklist Notes
             </label>
             <textarea
               rows={3}
@@ -490,34 +693,34 @@ export function TaskModal({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Steps, context, and deliverables expected..."
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className={inputClass}
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Status
               </label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as TaskStatus)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className={inputClass}
               >
-                <option value="To Do">To Do</option>
-                <option value="In Progress">In Progress</option>
-                <option value="Awaiting Feedback">Awaiting Feedback</option>
+                <option value="To Do">To do</option>
+                <option value="In Progress">In progress</option>
+                <option value="Awaiting Feedback">Waiting</option>
                 <option value="Completed">Completed</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Priority
               </label>
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as TaskPriority)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className={inputClass}
               >
                 <option value="Low">Low</option>
                 <option value="Medium">Medium</option>
@@ -526,21 +729,21 @@ export function TaskModal({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Due Date
               </label>
               <input
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className={`${inputClass} font-mono tabular-nums`}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Category
               </label>
               <input
@@ -549,11 +752,11 @@ export function TaskModal({
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 placeholder="Operations"
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Est. Hours
               </label>
               <input
@@ -563,11 +766,11 @@ export function TaskModal({
                 step="0.25"
                 value={estimatedHours}
                 onChange={(e) => setEstimatedHours(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className={`${inputClass} font-mono tabular-nums`}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Logged Hours
               </label>
               <input
@@ -577,13 +780,13 @@ export function TaskModal({
                 step="0.25"
                 value={loggedHours}
                 onChange={(e) => setLoggedHours(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className={`${inputClass} font-mono tabular-nums`}
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Deliverable Link (Optional)
             </label>
             <input
@@ -592,11 +795,11 @@ export function TaskModal({
               value={deliverableUrl}
               onChange={(e) => setDeliverableUrl(e.target.value)}
               placeholder="https://docs.google.com/..."
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className={inputClass}
             />
           </div>
 
-          <div className="pt-4 border-t border-slate-200 flex items-center justify-between gap-3">
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
             {initial && onDelete ? (
               <button
                 type="button"
@@ -609,27 +812,27 @@ export function TaskModal({
                     setSaving(false);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 rounded-md transition-colors"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 rounded-md transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Delete Task
               </button>
             ) : (
-              <div />
+              <div className="hidden sm:block" />
             )}
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-md"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-md disabled:opacity-50"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-md disabled:opacity-50"
               >
                 {saving ? 'Saving...' : initial ? 'Save Task' : 'Create Task'}
               </button>
@@ -698,26 +901,29 @@ export function MilestoneModal({
     }
   };
 
+  const inputClass =
+    'w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600';
+
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-      <div className="bg-white border border-slate-200 rounded-lg max-w-lg w-full">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-900">
+    <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-slate-950/75 flex items-center justify-center p-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full max-h-[90vh] overflow-y-auto">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
             {initial ? 'Edit Project Milestone' : 'New Project Milestone'}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-700 rounded"
+            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Client Business
             </label>
             <select
@@ -725,7 +931,7 @@ export function MilestoneModal({
               disabled={Boolean(initial)}
               value={businessId}
               onChange={(e) => setBusinessId(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white disabled:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className={`${inputClass} disabled:bg-slate-100 dark:disabled:bg-slate-800/60`}
             >
               {businesses.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -736,7 +942,7 @@ export function MilestoneModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Milestone Title
             </label>
             <input
@@ -746,12 +952,12 @@ export function MilestoneModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Q1 Brand & Operations Rollout"
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className={inputClass}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Outcome Summary
             </label>
             <textarea
@@ -760,51 +966,51 @@ export function MilestoneModal({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Key deliverables and target outcome..."
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className={inputClass}
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Start Date
               </label>
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className={`${inputClass} font-mono tabular-nums`}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Target Date
               </label>
               <input
                 type="date"
                 value={targetDate}
                 onChange={(e) => setTargetDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className={`${inputClass} font-mono tabular-nums`}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Status
               </label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as MilestoneStatus)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className={inputClass}
               >
                 <option value="Planned">Planned</option>
-                <option value="In Progress">In Progress</option>
+                <option value="In Progress">In progress</option>
                 <option value="At Risk">At Risk</option>
                 <option value="Completed">Completed</option>
               </select>
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
             {initial && onDelete ? (
               <button
                 type="button"
@@ -817,26 +1023,26 @@ export function MilestoneModal({
                     setSaving(false);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 rounded-md"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 rounded-md"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Delete
               </button>
             ) : (
-              <div />
+              <div className="hidden sm:block" />
             )}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-md"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-md disabled:opacity-50"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-md disabled:opacity-50"
               >
                 {saving ? 'Saving...' : initial ? 'Save Milestone' : 'Create Milestone'}
               </button>
@@ -901,33 +1107,36 @@ export function NeedModal({
     }
   };
 
+  const inputClass =
+    'w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600';
+
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-      <div className="bg-white border border-slate-200 rounded-lg max-w-lg w-full">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-900">
+    <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-slate-950/75 flex items-center justify-center p-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full max-h-[90vh] overflow-y-auto">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
             Log Client Need / Requirement
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-700 rounded"
+            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Client Business
             </label>
             <select
               required
               value={businessId}
               onChange={(e) => setBusinessId(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className={inputClass}
             >
               {businesses.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -938,7 +1147,7 @@ export function NeedModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Need Summary
             </label>
             <input
@@ -948,35 +1157,35 @@ export function NeedModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., Weekly Monday invoice reconciliation SOP"
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className={inputClass}
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Type
               </label>
               <select
                 value={needType}
                 onChange={(e) => setNeedType(e.target.value as NeedType)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className={inputClass}
               >
                 <option value="Request">Request</option>
                 <option value="Recurring Need">Recurring Need</option>
-                <option value="Access & Assets">Access & Assets</option>
+                <option value="Access & Assets">Access &amp; Assets</option>
                 <option value="SOP / Workflow">SOP / Workflow</option>
               </select>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Urgency
               </label>
               <select
                 value={urgency}
                 onChange={(e) => setUrgency(e.target.value as NeedUrgency)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className={inputClass}
               >
                 <option value="Normal">Normal</option>
                 <option value="Priority">Priority</option>
@@ -986,8 +1195,8 @@ export function NeedModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              Details & Instructions
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Details &amp; Instructions
             </label>
             <textarea
               rows={3}
@@ -995,12 +1204,12 @@ export function NeedModal({
               value={details}
               onChange={(e) => setDetails(e.target.value)}
               placeholder="Tools involved, login notes, or cadence details..."
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className={inputClass}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Resource / Doc Link (Optional)
             </label>
             <input
@@ -1009,22 +1218,22 @@ export function NeedModal({
               value={resourceLink}
               onChange={(e) => setResourceLink(e.target.value)}
               placeholder="https://..."
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className={inputClass}
             />
           </div>
 
-          <div className="pt-4 border-t border-slate-200 flex justify-end gap-2">
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-md"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-md disabled:opacity-50"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-md disabled:opacity-50"
             >
               {saving ? 'Saving...' : 'Save Need'}
             </button>
@@ -1049,55 +1258,60 @@ export function NotificationPreviewModal({
   const mailtoHref = `mailto:${encodeURIComponent(notification.clientEmail)}?subject=${encodeURIComponent(notification.subject)}&body=${encodeURIComponent(notification.messageBody)}`;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-      <div className="bg-white border border-slate-200 rounded-lg max-w-lg w-full">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
+    <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-slate-950/75 flex items-center justify-center p-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full max-h-[90vh] overflow-y-auto">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               Automated Status Update
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
               {notification.businessName} · To {notification.clientEmail}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-700 rounded"
+            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded shrink-0"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-6 space-y-4">
-          <div className="flex items-center justify-between text-xs text-slate-600 pb-3 border-b border-slate-200">
+        <div className="p-4 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 pb-3 border-b border-slate-200 dark:border-slate-800">
             <DeliveryChannelText mode={notification.deliveryMode} />
             <span>
-              {notification.previousStatus} → {notification.newStatus}
+              {formatTaskStatusLabel(notification.previousStatus)} →{' '}
+              {formatTaskStatusLabel(notification.newStatus)}
             </span>
           </div>
 
           <div>
-            <div className="text-xs font-medium text-slate-500">Subject</div>
-            <div className="mt-1 text-sm font-semibold text-slate-900">
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Subject
+            </div>
+            <div className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
               {notification.subject}
             </div>
           </div>
 
           <div>
-            <div className="text-xs font-medium text-slate-500">Message Body</div>
-            <div className="mt-1.5 p-4 bg-slate-50 border border-slate-200 rounded-md text-sm text-slate-800 whitespace-pre-line leading-relaxed">
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Message Body
+            </div>
+            <div className="mt-1.5 p-4 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-sm text-slate-800 dark:text-slate-200 whitespace-pre-line leading-relaxed">
               {notification.messageBody}
             </div>
           </div>
 
-          <div className="text-xs text-slate-500">
+          <div className="text-xs text-slate-500 dark:text-slate-400">
             Delivery note: {notification.deliveryDetail}
           </div>
 
-          <div className="pt-3 border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2">
+          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
               {onSendViaGmail && (
                 <button
                   type="button"
@@ -1105,7 +1319,7 @@ export function NotificationPreviewModal({
                     onClose();
                     onSendViaGmail(notification);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-md transition-colors"
+                  className="w-full sm:w-auto min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-md transition-colors"
                 >
                   <Mail className="w-3.5 h-3.5" />
                   Send via Gmail
@@ -1113,7 +1327,7 @@ export function NotificationPreviewModal({
               )}
               <a
                 href={mailtoHref}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md transition-colors"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-md transition-colors"
               >
                 <Mail className="w-3.5 h-3.5" />
                 Open in Mail App
@@ -1122,12 +1336,226 @@ export function NotificationPreviewModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-md"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 text-xs font-semibold text-white bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 dark:hover:bg-slate-600 rounded-md"
             >
               Close
             </button>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+interface DeliverWorkModalProps {
+  task: Task;
+  business?: Business;
+  gmailConnected: boolean;
+  onClose: () => void;
+  onDeliver: (payload: {
+    task: Task;
+    nextStatus: 'Awaiting Feedback' | 'Completed';
+    deliverableUrl: string;
+    attachmentLabel: string;
+    deliveryNote: string;
+    sendViaGmail: boolean;
+  }) => Promise<void>;
+}
+
+export function DeliverWorkModal({
+  task,
+  business,
+  gmailConnected,
+  onClose,
+  onDeliver,
+}: DeliverWorkModalProps) {
+  const [nextStatus, setNextStatus] = useState<'Awaiting Feedback' | 'Completed'>(
+    task.status === 'Completed' ? 'Completed' : 'Awaiting Feedback'
+  );
+  const [deliverableUrl, setDeliverableUrl] = useState(task.deliverableUrl ?? '');
+  const [attachmentLabel, setAttachmentLabel] = useState(task.title);
+  const [deliveryNote, setDeliveryNote] = useState(
+    `Hi ${business?.clientName || 'there'},\n\nWork for "${task.title}" is ready. Please review the attached deliverable and let me know if you need any adjustments.`
+  );
+  const [sendViaGmail, setSendViaGmail] = useState(gmailConnected);
+  const [saving, setSaving] = useState(false);
+
+  const inputClass =
+    'w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600';
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deliveryNote.trim() || saving) return;
+    setSaving(true);
+    try {
+      await onDeliver({
+        task,
+        nextStatus,
+        deliverableUrl,
+        attachmentLabel,
+        deliveryNote,
+        sendViaGmail,
+      });
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-slate-950/75 flex items-center justify-center p-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full max-h-[90vh] overflow-y-auto">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              Deliver Work to Client
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+              {task.businessName} · {business?.clientEmail || task.clientEmail}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded shrink-0"
+            aria-label="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4">
+          <div className="p-3 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-md">
+            <div className="text-xs text-slate-500 dark:text-slate-400">Delivering Task</div>
+            <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+              {task.title}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Delivery Stage
+            </label>
+            <select
+              value={nextStatus}
+              onChange={(e) =>
+                setNextStatus(e.target.value as 'Awaiting Feedback' | 'Completed')
+              }
+              className={inputClass}
+            >
+              <option value="Awaiting Feedback">
+                Waiting (Request Client Sign-off)
+              </option>
+              <option value="Completed">
+                Completed (Final Delivery)
+              </option>
+            </select>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Deliverable URL / File Link
+              </label>
+              <input
+                type="url"
+                maxLength={500}
+                value={deliverableUrl}
+                onChange={(e) => setDeliverableUrl(e.target.value)}
+                placeholder="https://drive.google.com/..."
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Deliverable Label
+              </label>
+              <input
+                type="text"
+                maxLength={140}
+                value={attachmentLabel}
+                onChange={(e) => setAttachmentLabel(e.target.value)}
+                placeholder="Final Deliverable Pack"
+                className={inputClass}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Handover Message to Client
+            </label>
+            <textarea
+              rows={4}
+              required
+              maxLength={3000}
+              value={deliveryNote}
+              onChange={(e) => setDeliveryNote(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+
+          {gmailConnected && (
+            <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={sendViaGmail}
+                onChange={(e) => setSendViaGmail(e.target.checked)}
+                className="rounded border-slate-300 dark:border-slate-600 text-blue-700 focus:ring-blue-600"
+              />
+              <span>Also prepare &amp; send handover email via Gmail</span>
+            </label>
+          )}
+
+          {(() => {
+            const waUrl = business
+              ? buildWhatsappUrl(
+                  business.clientWhatsapp,
+                  buildWhatsappDeliverableMessage(
+                    business,
+                    attachmentLabel || task.title,
+                    deliveryNote,
+                    deliverableUrl,
+                    'Deskline Operations'
+                  )
+                )
+              : null;
+            return (
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2">
+                {waUrl ? (
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 rounded-md whitespace-nowrap"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    Send on WhatsApp
+                  </a>
+                ) : (
+                  <div className="hidden sm:block" />
+                )}
+                <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-md disabled:opacity-50"
+                  >
+                    <PackageCheck className="w-3.5 h-3.5" />
+                    {saving ? 'Delivering...' : 'Deliver to Client Portal'}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+        </form>
       </div>
     </div>
   );

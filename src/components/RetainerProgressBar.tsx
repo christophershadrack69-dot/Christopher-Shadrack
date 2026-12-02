@@ -55,28 +55,30 @@ export function RetainerProgressBar({
   const usage = getRetainerUsage(hoursLoggedMonthly, retainerHoursMonthly);
 
   const trackClass = usage.isExceeded
-    ? 'bg-red-100'
+    ? 'bg-red-100 dark:bg-red-950/60'
     : usage.isNearLimit
-      ? 'bg-amber-100'
-      : 'bg-slate-100';
+      ? 'bg-amber-100 dark:bg-amber-950/60'
+      : 'bg-slate-100 dark:bg-slate-800';
 
   const fillClass = usage.isExceeded
-    ? 'bg-red-600'
+    ? 'bg-red-600 dark:bg-red-500'
     : usage.isNearLimit
-      ? 'bg-amber-600'
-      : 'bg-blue-700';
+      ? 'bg-amber-600 dark:bg-amber-500'
+      : 'bg-blue-700 dark:bg-blue-500';
 
   if (variant === 'compact') {
     return (
       <div className="mt-2.5 max-w-md space-y-1.5">
         <div className="flex items-center justify-between gap-3 text-xs">
-          <span className="font-mono tabular-nums text-slate-600">
+          <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400">
             {usage.logged} / {usage.retainer}h monthly ({usage.percent}%)
           </span>
           {usage.isNearLimit && (
             <span
               className={`inline-flex items-center gap-1 font-medium whitespace-nowrap ${
-                usage.isExceeded ? 'text-red-700' : 'text-amber-700'
+                usage.isExceeded
+                  ? 'text-red-700 dark:text-red-400'
+                  : 'text-amber-700 dark:text-amber-400'
               }`}
             >
               <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
@@ -109,21 +111,21 @@ export function RetainerProgressBar({
     <div
       className={`mt-5 rounded-md border px-4 py-3.5 ${
         usage.isExceeded
-          ? 'border-red-200 bg-red-50/45'
+          ? 'border-red-200 dark:border-red-900/60 bg-red-50/45 dark:bg-red-950/25'
           : usage.isNearLimit
-            ? 'border-amber-200 bg-amber-50/45'
-            : 'border-slate-200 bg-slate-50/50'
+            ? 'border-amber-200 dark:border-amber-900/60 bg-amber-50/45 dark:bg-amber-950/25'
+            : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40'
       }`}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-semibold text-slate-900">
+          <span className="font-semibold text-slate-900 dark:text-slate-100">
             Monthly Retainer Capacity
           </span>
-          <span className="text-slate-300" aria-hidden="true">
+          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
             ·
           </span>
-          <span className="font-mono tabular-nums text-slate-700">
+          <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">
             {usage.logged} / {usage.retainer}h logged ({usage.percent}%)
           </span>
         </div>
@@ -131,7 +133,9 @@ export function RetainerProgressBar({
         {usage.isNearLimit ? (
           <div
             className={`inline-flex items-center gap-1.5 font-semibold whitespace-nowrap ${
-              usage.isExceeded ? 'text-red-700' : 'text-amber-800'
+              usage.isExceeded
+                ? 'text-red-700 dark:text-red-400'
+                : 'text-amber-800 dark:text-amber-400'
             }`}
           >
             <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -142,7 +146,7 @@ export function RetainerProgressBar({
             </span>
           </div>
         ) : (
-          <span className="font-mono tabular-nums text-slate-500 whitespace-nowrap">
+          <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
             {usage.remainingHours}h remaining
           </span>
         )}

@@ -42,7 +42,7 @@ export function TaskTimerButton({
         disabled={isSaving}
         onClick={onStop}
         aria-label={`Stop timer for ${taskTitle}`}
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+        className="min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
       >
         <Square className="w-3 h-3 fill-current shrink-0" />
         <span className="font-mono tabular-nums">{formatElapsedClock(elapsedMs)}</span>
@@ -57,7 +57,7 @@ export function TaskTimerButton({
       disabled={isSaving}
       onClick={onStart}
       aria-label={`Start timer for ${taskTitle}`}
-      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:text-blue-700 rounded transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+      className="min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-blue-700 dark:hover:text-blue-400 rounded transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
     >
       <Play className="w-3 h-3 fill-current shrink-0" />
       <span>Timer</span>

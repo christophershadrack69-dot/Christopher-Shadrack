@@ -27,6 +27,19 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true && request.auth.token.email is string;
     }
 
+    function isBootstrappedSuperAdmin() {
+      return isEmailVerified() && request.auth.token.email == 'christophershadrack69@gmail.com';
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedSuperAdmin() || (
+        isEmailVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'super_admin' &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.isActive == true
+      );
+    }
+
     function isValidString(val, minLen, maxLen) {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
@@ -45,6 +58,14 @@ service cloud.firestore {
         get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid;
     }
 
+    function isBusinessOwnerOrOrphan(businessId) {
+      return isValidId(businessId) &&
+        (
+          !exists(/databases/$(database)/documents/businesses/$(businessId)) ||
+          get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid
+        );
+    }
+
     function isBusinessClient(businessId) {
       return isValidId(businessId) &&
         exists(/databases/$(database)/documents/businesses/$(businessId)) &&
@@ -55,17 +76,49 @@ service cloud.firestore {
       return isBusinessOwner(businessId) || isBusinessClient(businessId);
     }
 
+    function isActiveServiceForOwner(serviceId, expectedOwnerId) {
+      return isValidId(serviceId) &&
+        exists(/databases/$(database)/documents/services/$(serviceId)) &&
+        get(/databases/$(database)/documents/services/$(serviceId)).data.isActive == true &&
+        get(/databases/$(database)/documents/services/$(serviceId)).data.ownerId == expectedOwnerId;
+    }
+
     // 3. Entity Validation Blueprints (Anti-Update-Gap)
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'displayName', 'email', 'rolePreference', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoUrl', 'rolePreference', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoUrl', 'rolePreference',
+          'businessName', 'contactEmail', 'phone', 'location', 'website', 'bio',
+          'createdAt', 'updatedAt'
+        ]) &&
         isValidId(data.uid) &&
-        data.uid == request.auth.uid &&
         isValidString(data.displayName, 1, 120) &&
         isValidEmail(data.email) &&
-        data.email == request.auth.token.email &&
         isValidOptionalString(data, 'photoUrl', 500) &&
         data.rolePreference in ['va', 'client'] &&
+        isValidOptionalString(data, 'businessName', 120) &&
+        (!('contactEmail' in data) || data.contactEmail == '' || isValidEmail(data.contactEmail)) &&
+        isValidOptionalString(data, 'phone', 40) &&
+        isValidOptionalString(data, 'location', 120) &&
+        isValidOptionalString(data, 'website', 500) &&
+        isValidOptionalString(data, 'bio', 500) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRole(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'role', 'isActive', 'grantedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'role', 'isActive', 'grantedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        isValidEmail(data.email) &&
+        isValidString(data.displayName, 1, 120) &&
+        data.role == 'super_admin' &&
+        data.isActive is bool &&
+        isValidId(data.grantedByUid) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -79,9 +132,12 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'id', 'ownerId', 'name', 'industry', 'clientName', 'clientEmail',
+          'clientWhatsapp', 'vaWhatsapp',
+          'metricoolUrl', 'metricoolBrandName', 'metricoolChannels', 'metricoolStatus',
           'avatarUrl', 'retainerHoursMonthly', 'hoursLoggedMonthly', 'status',
           'summaryNotes', 'autoNotifyOnProgress', 'autoNotifyOnFeedback',
-          'autoNotifyOnCompleted', 'createdAt', 'updatedAt'
+          'autoNotifyOnCompleted', 'selectedServiceId', 'selectedServiceName',
+          'billingCycle', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
         isValidId(data.ownerId) &&
@@ -89,6 +145,12 @@ service cloud.firestore {
         isValidString(data.industry, 0, 80) &&
         isValidString(data.clientName, 1, 120) &&
         isValidEmail(data.clientEmail) &&
+        isValidOptionalString(data, 'clientWhatsapp', 40) &&
+        isValidOptionalString(data, 'vaWhatsapp', 40) &&
+        isValidOptionalString(data, 'metricoolUrl', 500) &&
+        isValidOptionalString(data, 'metricoolBrandName', 120) &&
+        isValidOptionalString(data, 'metricoolChannels', 200) &&
+        (!('metricoolStatus' in data) || data.metricoolStatus in ['Connected', 'Needs Setup', 'Paused']) &&
         isValidOptionalString(data, 'avatarUrl', 500) &&
         data.retainerHoursMonthly is number &&
         data.retainerHoursMonthly >= 0 &&
@@ -101,6 +163,41 @@ service cloud.firestore {
         data.autoNotifyOnProgress is bool &&
         data.autoNotifyOnFeedback is bool &&
         data.autoNotifyOnCompleted is bool &&
+        isValidOptionalString(data, 'selectedServiceId', 128) &&
+        isValidOptionalString(data, 'selectedServiceName', 120) &&
+        (!('billingCycle' in data) || data.billingCycle in ['monthly', 'per_task', 'per_hour']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidService(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'tier', 'description', 'features',
+          'priceUsd', 'priceKes', 'billingCycle', 'includedHoursMonthly',
+          'isActive', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'tier', 'description', 'features',
+          'priceUsd', 'priceKes', 'billingCycle', 'includedHoursMonthly',
+          'isActive', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isValidString(data.name, 1, 120) &&
+        data.tier in ['Basic', 'Standard', 'Premium', 'Custom'] &&
+        isValidString(data.description, 0, 1500) &&
+        isValidString(data.features, 0, 1500) &&
+        data.priceUsd is number &&
+        data.priceUsd >= 0 &&
+        data.priceUsd <= 100000 &&
+        data.priceKes is number &&
+        data.priceKes >= 0 &&
+        data.priceKes <= 15000000 &&
+        data.billingCycle in ['monthly', 'per_task', 'per_hour'] &&
+        data.includedHoursMonthly is number &&
+        data.includedHoursMonthly >= 0 &&
+        data.includedHoursMonthly <= 1000 &&
+        data.isActive is bool &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -199,6 +296,78 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidAppointment(data) {
+      return data.keys().hasAll([
+          'id', 'businessId', 'businessName', 'ownerId', 'clientName',
+          'clientEmail', 'title', 'meetingType', 'scheduledDate',
+          'scheduledTime', 'durationMinutes', 'details', 'status',
+          'requestedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'businessId', 'businessName', 'ownerId', 'clientName',
+          'clientEmail', 'title', 'meetingType', 'scheduledDate',
+          'scheduledTime', 'durationMinutes', 'details', 'meetingLink',
+          'status', 'requestedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.businessId) &&
+        isValidString(data.businessName, 1, 120) &&
+        isValidId(data.ownerId) &&
+        isValidString(data.clientName, 1, 120) &&
+        isValidEmail(data.clientEmail) &&
+        isValidString(data.title, 1, 160) &&
+        data.meetingType in ['Consultation', 'Kickoff Call', 'Weekly Sync', 'Strategy Review'] &&
+        isValidString(data.scheduledDate, 1, 30) &&
+        isValidString(data.scheduledTime, 1, 20) &&
+        data.durationMinutes is number &&
+        data.durationMinutes >= 15 &&
+        data.durationMinutes <= 240 &&
+        isValidString(data.details, 0, 1500) &&
+        isValidOptionalString(data, 'meetingLink', 500) &&
+        data.status in ['Requested', 'Confirmed', 'Rescheduled', 'Completed', 'Cancelled'] &&
+        data.requestedBy in ['va', 'client'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll([
+          'id', 'businessId', 'businessName', 'ownerId', 'clientName',
+          'clientEmail', 'serviceName', 'amount', 'currency',
+          'billingCycle', 'billingPeriod', 'paymentMethod', 'referenceCode',
+          'status', 'paidDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'businessId', 'businessName', 'ownerId', 'clientName',
+          'clientEmail', 'serviceId', 'serviceName', 'amount', 'currency',
+          'billingCycle', 'billingPeriod', 'paymentMethod', 'mpesaPhone',
+          'referenceCode', 'notes', 'status', 'paidDate',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.businessId) &&
+        isValidString(data.businessName, 1, 120) &&
+        isValidId(data.ownerId) &&
+        isValidString(data.clientName, 1, 120) &&
+        isValidEmail(data.clientEmail) &&
+        isValidOptionalString(data, 'serviceId', 128) &&
+        isValidString(data.serviceName, 1, 120) &&
+        data.amount is number &&
+        data.amount > 0 &&
+        data.amount <= 10000000 &&
+        data.currency in ['USD', 'KES'] &&
+        data.billingCycle in ['monthly', 'per_task', 'per_hour'] &&
+        isValidString(data.billingPeriod, 1, 60) &&
+        data.paymentMethod in ['M-Pesa', 'Card', 'Bank Transfer'] &&
+        isValidOptionalString(data, 'mpesaPhone', 30) &&
+        isValidString(data.referenceCode, 1, 120) &&
+        isValidOptionalString(data, 'notes', 500) &&
+        data.status in ['Pending', 'Paid', 'Failed', 'Refunded'] &&
+        isValidString(data.paidDate, 1, 30) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidNotification(data) {
       return data.keys().hasAll([
           'id', 'businessId', 'businessName', 'taskId', 'taskTitle',
@@ -245,7 +414,6 @@ service cloud.firestore {
           'completedSubject', 'completedBody', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.ownerId) &&
-        data.ownerId == request.auth.uid &&
         isValidString(data.senderName, 1, 120) &&
         data.notifyOnInProgress is bool &&
         data.notifyOnAwaitingFeedback is bool &&
@@ -290,86 +458,423 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidMessage(data) {
+      return data.keys().hasAll([
+          'id', 'businessId', 'businessName', 'ownerId', 'clientEmail',
+          'senderRole', 'senderName', 'senderEmail', 'messageType',
+          'body', 'readByRecipient', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'businessId', 'businessName', 'ownerId', 'clientEmail',
+          'senderRole', 'senderName', 'senderEmail', 'messageType',
+          'body', 'attachmentUrl', 'attachmentLabel', 'taskId', 'taskTitle',
+          'readByRecipient', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.businessId) &&
+        isValidString(data.businessName, 1, 120) &&
+        isValidId(data.ownerId) &&
+        isValidEmail(data.clientEmail) &&
+        data.senderRole in ['va', 'client'] &&
+        isValidString(data.senderName, 1, 120) &&
+        isValidEmail(data.senderEmail) &&
+        data.messageType in ['message', 'deliverable'] &&
+        isValidString(data.body, 1, 3000) &&
+        isValidOptionalString(data, 'attachmentUrl', 500) &&
+        isValidOptionalString(data, 'attachmentLabel', 140) &&
+        isValidOptionalString(data, 'taskId', 128) &&
+        (!('taskId' in data) || data.taskId == '' || isValidId(data.taskId)) &&
+        isValidOptionalString(data, 'taskTitle', 180) &&
+        data.readByRecipient is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClientBackup(data) {
+      return data.keys().hasAll([
+          'id', 'businessId', 'businessName', 'clientName', 'clientEmail',
+          'ownerId', 'deletedByUid', 'deletedByEmail', 'reason',
+          'businessData', 'counts', 'totalRecords', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'businessId', 'businessName', 'clientName', 'clientEmail',
+          'ownerId', 'deletedByUid', 'deletedByEmail', 'reason',
+          'businessData', 'counts', 'totalRecords', 'restoredAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.businessId) &&
+        isValidString(data.businessName, 1, 120) &&
+        isValidString(data.clientName, 1, 120) &&
+        isValidEmail(data.clientEmail) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.deletedByUid) &&
+        isValidEmail(data.deletedByEmail) &&
+        data.reason in ['manual_delete', 'clear_all'] &&
+        data.businessData is map &&
+        data.businessData.keys().size() <= 40 &&
+        data.counts is map &&
+        data.counts.keys().hasAll([
+          'tasks', 'milestones', 'needs', 'appointments',
+          'payments', 'messages', 'notifications', 'timeEntries'
+        ]) &&
+        data.counts.keys().hasOnly([
+          'tasks', 'milestones', 'needs', 'appointments',
+          'payments', 'messages', 'notifications', 'timeEntries',
+          'socialAccounts', 'vaWorkItems', 'ecommerceStores'
+        ]) &&
+        data.counts.tasks is number && data.counts.tasks >= 0 &&
+        data.counts.milestones is number && data.counts.milestones >= 0 &&
+        data.counts.needs is number && data.counts.needs >= 0 &&
+        data.counts.appointments is number && data.counts.appointments >= 0 &&
+        data.counts.payments is number && data.counts.payments >= 0 &&
+        data.counts.messages is number && data.counts.messages >= 0 &&
+        data.counts.notifications is number && data.counts.notifications >= 0 &&
+        data.counts.timeEntries is number && data.counts.timeEntries >= 0 &&
+        (!('socialAccounts' in data.counts) || (data.counts.socialAccounts is number && data.counts.socialAccounts >= 0)) &&
+        (!('vaWorkItems' in data.counts) || (data.counts.vaWorkItems is number && data.counts.vaWorkItems >= 0)) &&
+        (!('ecommerceStores' in data.counts) || (data.counts.ecommerceStores is number && data.counts.ecommerceStores >= 0)) &&
+        data.totalRecords is number &&
+        data.totalRecords >= 0 &&
+        data.totalRecords <= 100000 &&
+        isValidOptionalString(data, 'restoredAt', 40) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClientBackupRecord(data) {
+      return data.keys().hasAll([
+          'id', 'backupId', 'ownerId', 'businessId',
+          'collectionName', 'docId', 'data', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'backupId', 'ownerId', 'businessId',
+          'collectionName', 'docId', 'data', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.backupId) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.businessId) &&
+        data.collectionName in [
+          'tasks', 'milestones', 'needs', 'appointments',
+          'payments', 'messages', 'notifications', 'timeEntries',
+          'socialAccounts', 'vaWorkItems', 'ecommerceStores'
+        ] &&
+        isValidId(data.docId) &&
+        data.data is map &&
+        data.data.keys().size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSocialAccount(data) {
+      return data.keys().hasAll([
+          'id', 'businessId', 'businessName', 'ownerId', 'clientEmail',
+          'platform', 'handle', 'status', 'followersCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'businessId', 'businessName', 'ownerId', 'clientEmail',
+          'platform', 'handle', 'profileUrl', 'status', 'postingCadence',
+          'followersCount', 'accessMethod', 'contentPillars', 'notes',
+          'lastPostedDate', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.businessId) &&
+        isValidString(data.businessName, 1, 120) &&
+        isValidId(data.ownerId) &&
+        isValidEmail(data.clientEmail) &&
+        isValidString(data.platform, 1, 60) &&
+        isValidString(data.handle, 1, 120) &&
+        isValidOptionalString(data, 'profileUrl', 500) &&
+        data.status in ['Active', 'Needs Access', 'Audit Required', 'Paused'] &&
+        isValidOptionalString(data, 'postingCadence', 80) &&
+        data.followersCount is number &&
+        data.followersCount >= 0 &&
+        data.followersCount <= 1000000000 &&
+        isValidOptionalString(data, 'accessMethod', 120) &&
+        isValidOptionalString(data, 'contentPillars', 500) &&
+        isValidOptionalString(data, 'notes', 2000) &&
+        isValidOptionalString(data, 'lastPostedDate', 30) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVaWorkItem(data) {
+      return data.keys().hasAll([
+          'id', 'businessId', 'businessName', 'ownerId', 'clientEmail',
+          'vaType', 'title', 'deliverableTool', 'status', 'priority',
+          'dueDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'businessId', 'businessName', 'ownerId', 'clientEmail',
+          'vaType', 'title', 'deliverableTool', 'status', 'priority',
+          'dueDate', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.businessId) &&
+        isValidString(data.businessName, 1, 120) &&
+        isValidId(data.ownerId) &&
+        isValidEmail(data.clientEmail) &&
+        data.vaType in [
+          'ecommerce_management', 'social_media_marketing',
+          'calendar_inbox_management', 'website_seo_growth',
+          'client_crm_followups', 'finance_bookkeeping_admin',
+          'graphics_video_content', 'research_sop_documentation'
+        ] &&
+        isValidString(data.title, 1, 180) &&
+        isValidString(data.deliverableTool, 0, 80) &&
+        data.status in ['Backlog', 'Active', 'Waiting Client', 'Delivered', 'Paused'] &&
+        data.priority in ['Low', 'Medium', 'High', 'Urgent'] &&
+        isValidString(data.dueDate, 0, 30) &&
+        isValidOptionalString(data, 'notes', 2000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEcommerceStore(data) {
+      return data.keys().hasAll([
+          'id', 'businessId', 'businessName', 'ownerId', 'clientEmail',
+          'platform', 'storeName', 'storeUrl', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'businessId', 'businessName', 'ownerId', 'clientEmail',
+          'platform', 'storeName', 'storeUrl', 'adminEmail', 'status',
+          'currency', 'monthlyOrdersTarget', 'lastSyncAt', 'lastSyncSummary',
+          'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.businessId) &&
+        isValidString(data.businessName, 1, 120) &&
+        isValidId(data.ownerId) &&
+        isValidEmail(data.clientEmail) &&
+        data.platform in ['woocommerce', 'shopify'] &&
+        isValidString(data.storeName, 1, 120) &&
+        isValidString(data.storeUrl, 1, 500) &&
+        isValidOptionalString(data, 'adminEmail', 200) &&
+        data.status in ['Connected', 'Needs Credentials', 'Setup Pending', 'Paused'] &&
+        isValidOptionalString(data, 'currency', 10) &&
+        (!('monthlyOrdersTarget' in data) || (data.monthlyOrdersTarget is number && data.monthlyOrdersTarget >= 0 && data.monthlyOrdersTarget <= 1000000)) &&
+        isValidOptionalString(data, 'lastSyncAt', 40) &&
+        isValidOptionalString(data, 'lastSyncSummary', 500) &&
+        isValidOptionalString(data, 'notes', 2000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // 4. Collection Rules
 
-    // User Profiles (PII isolated strictly to profile owner)
+    // User Profiles (PII isolated to profile owner + super admins)
     match /users/{userId} {
-      allow get: if isEmailVerified() && isValidId(userId) && request.auth.uid == userId;
-      allow list: if isEmailVerified() && resource.data.uid == request.auth.uid;
+      allow get: if isValidId(userId) && (
+        isSuperAdmin() ||
+        (isEmailVerified() && request.auth.uid == userId)
+      );
+      allow list: if isSuperAdmin() ||
+        (isEmailVerified() && resource.data.uid == request.auth.uid);
       allow create: if isEmailVerified() &&
         isValidId(userId) &&
-        request.auth.uid == userId &&
         isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        request.auth.uid == userId &&
+        incoming().email == request.auth.token.email &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isEmailVerified() &&
         isValidUserProfile(incoming()) &&
         isValidId(userId) &&
-        request.auth.uid == userId &&
         incoming().uid == existing().uid &&
         incoming().email == existing().email &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'rolePreference', 'updatedAt']);
+        (
+          (request.auth.uid == userId &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoUrl', 'rolePreference',
+              'businessName', 'contactEmail', 'phone', 'location', 'website', 'bio',
+              'updatedAt'
+            ])) ||
+          (isSuperAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoUrl', 'rolePreference',
+              'businessName', 'contactEmail', 'phone', 'location', 'website', 'bio',
+              'updatedAt'
+            ]))
+        );
       allow delete: if false;
     }
 
-    // Client Businesses
+    // Platform Admin & Super Admin Role Registry
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (
+        isSuperAdmin() ||
+        (isEmailVerified() && request.auth.uid == adminId)
+      );
+      allow list: if isSuperAdmin() ||
+        (isEmailVerified() && resource.data.uid == request.auth.uid);
+      allow create: if isEmailVerified() &&
+        isValidId(adminId) &&
+        isValidAdminRole(incoming()) &&
+        incoming().uid == adminId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (isSuperAdmin() && incoming().grantedByUid == request.auth.uid) ||
+          (isBootstrappedSuperAdmin() &&
+            request.auth.uid == adminId &&
+            incoming().email == request.auth.token.email &&
+            incoming().role == 'super_admin' &&
+            incoming().isActive == true)
+        );
+      allow update: if isSuperAdmin() &&
+        isValidId(adminId) &&
+        isValidAdminRole(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().grantedByUid == request.auth.uid &&
+        existing().email != 'christophershadrack69@gmail.com' &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'role', 'isActive', 'grantedByUid', 'updatedAt'
+        ]);
+      allow delete: if isSuperAdmin() &&
+        isValidId(adminId) &&
+        adminId != request.auth.uid &&
+        existing().email != 'christophershadrack69@gmail.com';
+    }
+
+    // VA Service Packages (Basic, Standard, Premium, Custom)
+    match /services/{serviceId} {
+      allow get: if isEmailVerified() &&
+        isValidId(serviceId) &&
+        (isSuperAdmin() || existing().ownerId == request.auth.uid || existing().isActive == true);
+      allow list: if isSuperAdmin() ||
+        (isEmailVerified() && (resource.data.ownerId == request.auth.uid || resource.data.isActive == true));
+      allow create: if isEmailVerified() &&
+        isValidId(serviceId) &&
+        isValidService(incoming()) &&
+        incoming().id == serviceId &&
+        (incoming().ownerId == request.auth.uid || isSuperAdmin()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isEmailVerified() &&
+        isValidService(incoming()) &&
+        isValidId(serviceId) &&
+        (existing().ownerId == request.auth.uid || isSuperAdmin()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'tier', 'description', 'features', 'priceUsd', 'priceKes',
+          'billingCycle', 'includedHoursMonthly', 'isActive', 'updatedAt'
+        ]);
+      allow delete: if isEmailVerified() &&
+        isValidId(serviceId) &&
+        (existing().ownerId == request.auth.uid || isSuperAdmin());
+    }
+
+    // Client Businesses (VA created OR verified client self-registration with active VA service)
     match /businesses/{businessId} {
       allow get: if isEmailVerified() &&
         isValidId(businessId) &&
-        (existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
-      allow list: if isEmailVerified() &&
-        (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email);
+        (isSuperAdmin() || existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
+      allow list: if isSuperAdmin() ||
+        (isEmailVerified() && (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email));
       allow create: if isEmailVerified() &&
         isValidId(businessId) &&
         isValidBusiness(incoming()) &&
         incoming().id == businessId &&
-        incoming().ownerId == request.auth.uid &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time &&
+        (
+          // Path A: VA owner or Super Admin creates a client business
+          incoming().ownerId == request.auth.uid ||
+          isSuperAdmin() ||
+          // Path B: Verified client self-registers by selecting an active VA service package
+          (incoming().clientEmail == request.auth.token.email &&
+            incoming().hoursLoggedMonthly == 0 &&
+            incoming().status in ['Onboarding', 'Active'] &&
+            'selectedServiceId' in incoming() &&
+            isActiveServiceForOwner(incoming().selectedServiceId, incoming().ownerId))
+        );
       allow update: if isEmailVerified() &&
         isValidBusiness(incoming()) &&
         isValidId(businessId) &&
-        existing().ownerId == request.auth.uid &&
         incoming().id == existing().id &&
         incoming().ownerId == existing().ownerId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         (
-          // Action: Update business profile, retainer, or auto-notification flags
-          (existing().status != 'Archived' &&
+          // Tier 0: Super Admin full governance including unarchiving
+          (isSuperAdmin() &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'industry', 'clientName', 'clientEmail', 'avatarUrl',
-              'retainerHoursMonthly', 'hoursLoggedMonthly', 'status',
+              'name', 'industry', 'clientName', 'clientEmail',
+              'clientWhatsapp', 'vaWhatsapp',
+              'metricoolUrl', 'metricoolBrandName', 'metricoolChannels', 'metricoolStatus',
+              'avatarUrl', 'retainerHoursMonthly', 'hoursLoggedMonthly', 'status',
               'summaryNotes', 'autoNotifyOnProgress', 'autoNotifyOnFeedback',
-              'autoNotifyOnCompleted', 'updatedAt'
+              'autoNotifyOnCompleted', 'selectedServiceId', 'selectedServiceName',
+              'billingCycle', 'updatedAt'
             ])) ||
-          // Action: Restore or update archived status by owner
-          (existing().status == 'Archived' &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          // Tier 1: VA Owner manages business, retainer, package, or archived status
+          (existing().ownerId == request.auth.uid && (
+            (existing().status != 'Archived' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'name', 'industry', 'clientName', 'clientEmail',
+                'clientWhatsapp', 'vaWhatsapp',
+                'metricoolUrl', 'metricoolBrandName', 'metricoolChannels', 'metricoolStatus',
+                'avatarUrl', 'retainerHoursMonthly', 'hoursLoggedMonthly', 'status',
+                'summaryNotes', 'autoNotifyOnProgress', 'autoNotifyOnFeedback',
+                'autoNotifyOnCompleted', 'selectedServiceId', 'selectedServiceName',
+                'billingCycle', 'updatedAt'
+              ])) ||
+            (existing().status == 'Archived' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          )) ||
+          // Tier 2: Assigned Client selects or switches their active service package
+          (existing().clientEmail == request.auth.token.email &&
+            existing().status != 'Archived' &&
+            'selectedServiceId' in incoming() &&
+            isActiveServiceForOwner(incoming().selectedServiceId, existing().ownerId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'selectedServiceId', 'selectedServiceName', 'billingCycle',
+              'retainerHoursMonthly', 'updatedAt'
+            ]))
         );
       allow delete: if isEmailVerified() &&
         isValidId(businessId) &&
-        existing().ownerId == request.auth.uid;
+        (existing().ownerId == request.auth.uid || isSuperAdmin());
     }
 
-    // Tasks (Master Gate + Tiered Identity Logic)
+    // Tasks (VA full control + Super Admin + Assigned Client task submission & feedback approval)
     match /tasks/{taskId} {
       allow get: if isEmailVerified() &&
         isValidId(taskId) &&
-        (existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
-      allow list: if isEmailVerified() &&
-        (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email);
+        (isSuperAdmin() || existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
+      allow list: if isSuperAdmin() ||
+        (isEmailVerified() && (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email));
       allow create: if isEmailVerified() &&
         isValidId(taskId) &&
         isValidTask(incoming()) &&
         incoming().id == taskId &&
-        incoming().ownerId == request.auth.uid &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
-        isBusinessOwner(incoming().businessId) &&
-        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.clientEmail == incoming().clientEmail;
+        exists(/databases/$(database)/documents/businesses/$(incoming().businessId)) &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.ownerId == incoming().ownerId &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.clientEmail == incoming().clientEmail &&
+        (
+          // Tier 0: Super Admin
+          isSuperAdmin() ||
+          // Tier 1: VA Business Owner creates task
+          (incoming().ownerId == request.auth.uid && isBusinessOwner(incoming().businessId)) ||
+          // Tier 2: Assigned Client submits a new To Do task into their own business
+          (incoming().clientEmail == request.auth.token.email &&
+            isBusinessClient(incoming().businessId) &&
+            incoming().status == 'To Do' &&
+            incoming().loggedHours == 0)
+        );
       allow update: if isEmailVerified() &&
         isValidTask(incoming()) &&
         isValidId(taskId) &&
@@ -379,21 +884,18 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         (
-          // Tier 1: VA Business Owner (all task workflow actions)
-          (existing().ownerId == request.auth.uid &&
-            isBusinessOwner(existing().businessId) && (
-              // Action: Edit task details, milestone link, or log hours
-              incoming().diff(existing()).affectedKeys().hasOnly([
-                'title', 'description', 'status', 'lastNotifiedStatus', 'priority',
-                'category', 'dueDate', 'estimatedHours', 'loggedHours',
-                'deliverableUrl', 'clientEmail', 'businessName', 'milestoneId',
-                'milestoneTitle', 'dependentTaskId', 'updatedAt'
-              ]) ||
-              // Action: Quick status transition (triggers automated client notification)
-              incoming().diff(existing()).affectedKeys().hasOnly([
-                'status', 'lastNotifiedStatus', 'loggedHours', 'deliverableUrl', 'updatedAt'
-              ])
-            )) ||
+          // Tier 0 & 1: Super Admin or VA Business Owner
+          ((isSuperAdmin() || (existing().ownerId == request.auth.uid && isBusinessOwner(existing().businessId))) && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'status', 'lastNotifiedStatus', 'priority',
+              'category', 'dueDate', 'estimatedHours', 'loggedHours',
+              'deliverableUrl', 'clientEmail', 'businessName', 'milestoneId',
+              'milestoneTitle', 'dependentTaskId', 'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'lastNotifiedStatus', 'loggedHours', 'deliverableUrl', 'updatedAt'
+            ])
+          )) ||
           // Tier 2: Assigned Client (only when task is Awaiting Feedback and not Completed)
           (existing().clientEmail == request.auth.token.email &&
             existing().status == 'Awaiting Feedback' &&
@@ -403,31 +905,30 @@ service cloud.firestore {
         );
       allow delete: if isEmailVerified() &&
         isValidId(taskId) &&
-        existing().ownerId == request.auth.uid &&
-        isBusinessOwner(existing().businessId);
+        (isSuperAdmin() || (existing().ownerId == request.auth.uid && isBusinessOwnerOrOrphan(existing().businessId)));
     }
 
     // Project Milestones & Timelines
     match /milestones/{milestoneId} {
       allow get: if isEmailVerified() &&
         isValidId(milestoneId) &&
-        (existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
-      allow list: if isEmailVerified() &&
-        (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email);
+        (isSuperAdmin() || existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
+      allow list: if isSuperAdmin() ||
+        (isEmailVerified() && (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email));
       allow create: if isEmailVerified() &&
         isValidId(milestoneId) &&
         isValidMilestone(incoming()) &&
         incoming().id == milestoneId &&
-        incoming().ownerId == request.auth.uid &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
-        isBusinessOwner(incoming().businessId) &&
-        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.clientEmail == incoming().clientEmail;
+        exists(/databases/$(database)/documents/businesses/$(incoming().businessId)) &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.ownerId == incoming().ownerId &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.clientEmail == incoming().clientEmail &&
+        (isSuperAdmin() || (incoming().ownerId == request.auth.uid && isBusinessOwner(incoming().businessId)));
       allow update: if isEmailVerified() &&
         isValidMilestone(incoming()) &&
         isValidId(milestoneId) &&
-        existing().ownerId == request.auth.uid &&
-        isBusinessOwner(existing().businessId) &&
+        (isSuperAdmin() || (existing().ownerId == request.auth.uid && isBusinessOwner(existing().businessId))) &&
         incoming().id == existing().id &&
         incoming().businessId == existing().businessId &&
         incoming().ownerId == existing().ownerId &&
@@ -439,34 +940,32 @@ service cloud.firestore {
         ]);
       allow delete: if isEmailVerified() &&
         isValidId(milestoneId) &&
-        existing().ownerId == request.auth.uid &&
-        isBusinessOwner(existing().businessId);
+        (isSuperAdmin() || (existing().ownerId == request.auth.uid && isBusinessOwnerOrOrphan(existing().businessId)));
     }
 
     // Client Needs & Requests
     match /needs/{needId} {
       allow get: if isEmailVerified() &&
         isValidId(needId) &&
-        (existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
-      allow list: if isEmailVerified() &&
-        (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email);
+        (isSuperAdmin() || existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
+      allow list: if isSuperAdmin() ||
+        (isEmailVerified() && (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email));
       allow create: if isEmailVerified() &&
         isValidId(needId) &&
         isValidNeed(incoming()) &&
         incoming().id == needId &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
-        isBusinessParticipant(incoming().businessId) &&
+        exists(/databases/$(database)/documents/businesses/$(incoming().businessId)) &&
         get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.ownerId == incoming().ownerId &&
         get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.clientEmail == incoming().clientEmail &&
         (
-          (incoming().submittedBy == 'va' && isBusinessOwner(incoming().businessId)) ||
+          (incoming().submittedBy == 'va' && (isSuperAdmin() || isBusinessOwner(incoming().businessId))) ||
           (incoming().submittedBy == 'client' && isBusinessClient(incoming().businessId) && incoming().status == 'Open')
         );
       allow update: if isEmailVerified() &&
         isValidNeed(incoming()) &&
         isValidId(needId) &&
-        existing().status != 'Archived' &&
         incoming().id == existing().id &&
         incoming().businessId == existing().businessId &&
         incoming().ownerId == existing().ownerId &&
@@ -474,41 +973,187 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         (
-          // Tier 1: VA Owner manages, updates, or converts client needs
-          (existing().ownerId == request.auth.uid &&
-            isBusinessOwner(existing().businessId) && (
-              incoming().diff(existing()).affectedKeys().hasOnly([
-                'title', 'details', 'needType', 'urgency', 'status',
-                'resourceLink', 'linkedTaskId', 'clientEmail', 'businessName', 'updatedAt'
-              ])
-            )) ||
-          // Tier 2: Client can update details/link on their own Open need
-          (existing().clientEmail == request.auth.token.email &&
-            existing().status == 'Open' &&
+          (isSuperAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'details', 'needType', 'urgency', 'status',
+              'resourceLink', 'linkedTaskId', 'clientEmail', 'businessName', 'updatedAt'
+            ])) ||
+          (existing().status != 'Archived' && existing().ownerId == request.auth.uid &&
+            isBusinessOwner(existing().businessId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'details', 'needType', 'urgency', 'status',
+              'resourceLink', 'linkedTaskId', 'clientEmail', 'businessName', 'updatedAt'
+            ])) ||
+          (existing().status == 'Open' && existing().clientEmail == request.auth.token.email &&
             isBusinessClient(existing().businessId) &&
             incoming().diff(existing()).affectedKeys().hasOnly(['title', 'details', 'urgency', 'resourceLink', 'updatedAt']))
         );
       allow delete: if isEmailVerified() &&
         isValidId(needId) &&
-        existing().ownerId == request.auth.uid &&
-        isBusinessOwner(existing().businessId);
+        (isSuperAdmin() || (existing().ownerId == request.auth.uid && isBusinessOwnerOrOrphan(existing().businessId)));
+    }
+
+    // Appointments & Consultations
+    match /appointments/{appointmentId} {
+      allow get: if isEmailVerified() &&
+        isValidId(appointmentId) &&
+        (isSuperAdmin() || existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
+      allow list: if isSuperAdmin() ||
+        (isEmailVerified() && (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email));
+      allow create: if isEmailVerified() &&
+        isValidId(appointmentId) &&
+        isValidAppointment(incoming()) &&
+        incoming().id == appointmentId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/businesses/$(incoming().businessId)) &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.ownerId == incoming().ownerId &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.clientEmail == incoming().clientEmail &&
+        (
+          (incoming().requestedBy == 'va' && (isSuperAdmin() || isBusinessOwner(incoming().businessId))) ||
+          (incoming().requestedBy == 'client' && isBusinessClient(incoming().businessId) && incoming().status == 'Requested')
+        );
+      allow update: if isEmailVerified() &&
+        isValidAppointment(incoming()) &&
+        isValidId(appointmentId) &&
+        incoming().id == existing().id &&
+        incoming().businessId == existing().businessId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().requestedBy == existing().requestedBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Tier 0 & 1: Super Admin or VA Owner manages scheduling, links, and statuses
+          ((isSuperAdmin() || (existing().ownerId == request.auth.uid && isBusinessOwner(existing().businessId))) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'meetingType', 'scheduledDate', 'scheduledTime',
+              'durationMinutes', 'details', 'meetingLink', 'status',
+              'clientName', 'clientEmail', 'businessName', 'updatedAt'
+            ])) ||
+          // Tier 2: Assigned Client reschedules or cancels active consultation
+          (existing().clientEmail == request.auth.token.email &&
+            existing().status in ['Requested', 'Confirmed', 'Rescheduled'] &&
+            isBusinessClient(existing().businessId) &&
+            incoming().status in ['Requested', 'Cancelled'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'scheduledDate', 'scheduledTime', 'details', 'status', 'updatedAt'
+            ]))
+        );
+      allow delete: if isEmailVerified() &&
+        isValidId(appointmentId) &&
+        (isSuperAdmin() || (existing().ownerId == request.auth.uid && isBusinessOwnerOrOrphan(existing().businessId)));
+    }
+
+    // Payments & Subscriptions (M-Pesa, Card, Bank Transfer)
+    match /payments/{paymentId} {
+      allow get: if isEmailVerified() &&
+        isValidId(paymentId) &&
+        (isSuperAdmin() || existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
+      allow list: if isSuperAdmin() ||
+        (isEmailVerified() && (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email));
+      allow create: if isEmailVerified() &&
+        isValidId(paymentId) &&
+        isValidPayment(incoming()) &&
+        incoming().id == paymentId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/businesses/$(incoming().businessId)) &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.ownerId == incoming().ownerId &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.clientEmail == incoming().clientEmail &&
+        (
+          isSuperAdmin() ||
+          (incoming().ownerId == request.auth.uid && isBusinessOwner(incoming().businessId)) ||
+          (incoming().clientEmail == request.auth.token.email &&
+            isBusinessClient(incoming().businessId) &&
+            incoming().status == 'Pending')
+        );
+      allow update: if isEmailVerified() &&
+        isValidPayment(incoming()) &&
+        isValidId(paymentId) &&
+        incoming().id == existing().id &&
+        incoming().businessId == existing().businessId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isSuperAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'referenceCode', 'notes', 'paidDate',
+              'clientName', 'clientEmail', 'businessName', 'updatedAt'
+            ])) ||
+          (existing().ownerId == request.auth.uid &&
+            isBusinessOwner(existing().businessId) &&
+            existing().status != 'Refunded' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'referenceCode', 'notes', 'paidDate',
+              'clientName', 'clientEmail', 'businessName', 'updatedAt'
+            ]))
+        );
+      allow delete: if isEmailVerified() &&
+        isValidId(paymentId) &&
+        (isSuperAdmin() || (existing().ownerId == request.auth.uid && isBusinessOwnerOrOrphan(existing().businessId)));
+    }
+
+    // Direct Messages & Deliverable Handovers (VA <-> Client)
+    match /messages/{messageId} {
+      allow get: if isEmailVerified() &&
+        isValidId(messageId) &&
+        (isSuperAdmin() || existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
+      allow list: if isSuperAdmin() ||
+        (isEmailVerified() && (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email));
+      allow create: if isEmailVerified() &&
+        isValidId(messageId) &&
+        isValidMessage(incoming()) &&
+        incoming().id == messageId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/businesses/$(incoming().businessId)) &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.ownerId == incoming().ownerId &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.clientEmail == incoming().clientEmail &&
+        incoming().senderEmail == request.auth.token.email &&
+        (
+          (incoming().senderRole == 'va' && (isSuperAdmin() || (incoming().ownerId == request.auth.uid && isBusinessOwner(incoming().businessId)))) ||
+          (incoming().senderRole == 'client' && incoming().clientEmail == request.auth.token.email && isBusinessClient(incoming().businessId) && incoming().messageType == 'message')
+        );
+      allow update: if isEmailVerified() &&
+        isValidMessage(incoming()) &&
+        isValidId(messageId) &&
+        incoming().id == existing().id &&
+        incoming().businessId == existing().businessId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().senderRole == existing().senderRole &&
+        incoming().senderEmail == existing().senderEmail &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isSuperAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['readByRecipient', 'clientEmail', 'businessName', 'updatedAt'])) ||
+          ((existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email) &&
+            isBusinessParticipant(existing().businessId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['readByRecipient', 'updatedAt'])) ||
+          (existing().ownerId == request.auth.uid &&
+            isBusinessOwner(existing().businessId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['clientEmail', 'businessName', 'updatedAt']))
+        );
+      allow delete: if isEmailVerified() &&
+        isValidId(messageId) &&
+        (isSuperAdmin() || (existing().ownerId == request.auth.uid && isBusinessOwnerOrOrphan(existing().businessId)));
     }
 
     // Automated Status Notifications & Email Log
     match /notifications/{notificationId} {
       allow get: if isEmailVerified() &&
         isValidId(notificationId) &&
-        (existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
-      allow list: if isEmailVerified() &&
-        (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email);
+        (isSuperAdmin() || existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
+      allow list: if isSuperAdmin() ||
+        (isEmailVerified() && (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email));
       allow create: if isEmailVerified() &&
         isValidId(notificationId) &&
         isValidNotification(incoming()) &&
         incoming().id == notificationId &&
-        incoming().ownerId == request.auth.uid &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
-        isBusinessOwner(incoming().businessId) &&
+        (isSuperAdmin() || (incoming().ownerId == request.auth.uid && isBusinessOwner(incoming().businessId))) &&
         exists(/databases/$(database)/documents/tasks/$(incoming().taskId)) &&
         get(/databases/$(database)/documents/tasks/$(incoming().taskId)).data.businessId == incoming().businessId;
       allow update: if isEmailVerified() &&
@@ -521,32 +1166,34 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         (
-          // Action: Client or VA marks notification read
-          ((existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email) &&
+          ((isSuperAdmin() || existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email) &&
             incoming().diff(existing()).affectedKeys().hasOnly(['clientRead', 'updatedAt'])) ||
-          // Action: VA owner updates delivery status after resend
-          (existing().ownerId == request.auth.uid &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['deliveryMode', 'deliveryDetail', 'updatedAt']))
+          ((isSuperAdmin() || existing().ownerId == request.auth.uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'deliveryMode', 'deliveryDetail', 'clientName', 'clientEmail', 'businessName', 'updatedAt'
+            ]))
         );
       allow delete: if isEmailVerified() &&
         isValidId(notificationId) &&
-        existing().ownerId == request.auth.uid;
+        (isSuperAdmin() || existing().ownerId == request.auth.uid);
     }
 
     // Automation Rules & Email Templates
     match /automationSettings/{ownerId} {
-      allow get: if isEmailVerified() && isValidId(ownerId) && request.auth.uid == ownerId;
-      allow list: if isEmailVerified() && resource.data.ownerId == request.auth.uid;
+      allow get: if isEmailVerified() && isValidId(ownerId) && (isSuperAdmin() || request.auth.uid == ownerId);
+      allow list: if isSuperAdmin() ||
+        (isEmailVerified() && resource.data.ownerId == request.auth.uid);
       allow create: if isEmailVerified() &&
         isValidId(ownerId) &&
-        request.auth.uid == ownerId &&
+        (isSuperAdmin() || request.auth.uid == ownerId) &&
         isValidAutomationSettings(incoming()) &&
+        incoming().ownerId == ownerId &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isEmailVerified() &&
         isValidAutomationSettings(incoming()) &&
         isValidId(ownerId) &&
-        request.auth.uid == ownerId &&
+        (isSuperAdmin() || request.auth.uid == ownerId) &&
         incoming().ownerId == existing().ownerId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
@@ -563,25 +1210,195 @@ service cloud.firestore {
     match /timeEntries/{entryId} {
       allow get: if isEmailVerified() &&
         isValidId(entryId) &&
-        (existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
-      allow list: if isEmailVerified() &&
-        (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email);
+        (isSuperAdmin() || existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
+      allow list: if isSuperAdmin() ||
+        (isEmailVerified() && (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email));
       allow create: if isEmailVerified() &&
         isValidId(entryId) &&
         isValidTimeEntry(incoming()) &&
         incoming().id == entryId &&
-        incoming().ownerId == request.auth.uid &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
-        isBusinessOwner(incoming().businessId) &&
+        exists(/databases/$(database)/documents/businesses/$(incoming().businessId)) &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.ownerId == incoming().ownerId &&
         get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.clientEmail == incoming().clientEmail &&
+        (isSuperAdmin() || (incoming().ownerId == request.auth.uid && isBusinessOwner(incoming().businessId))) &&
         exists(/databases/$(database)/documents/tasks/$(incoming().taskId)) &&
         get(/databases/$(database)/documents/tasks/$(incoming().taskId)).data.businessId == incoming().businessId;
       allow update: if false;
       allow delete: if isEmailVerified() &&
         isValidId(entryId) &&
-        existing().ownerId == request.auth.uid &&
-        isBusinessOwner(existing().businessId);
+        (isSuperAdmin() || (existing().ownerId == request.auth.uid && isBusinessOwnerOrOrphan(existing().businessId)));
+    }
+
+    // Automatic Client Deletion Backups (VA Owner + Super Admin only; zero client access)
+    match /clientBackups/{backupId} {
+      allow get: if isEmailVerified() &&
+        isValidId(backupId) &&
+        (isSuperAdmin() || existing().ownerId == request.auth.uid);
+      allow list: if isSuperAdmin() ||
+        (isEmailVerified() && resource.data.ownerId == request.auth.uid);
+      allow create: if isEmailVerified() &&
+        isValidId(backupId) &&
+        isValidClientBackup(incoming()) &&
+        incoming().id == backupId &&
+        incoming().deletedByUid == request.auth.uid &&
+        incoming().deletedByEmail == request.auth.token.email &&
+        (isSuperAdmin() || incoming().ownerId == request.auth.uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isEmailVerified() &&
+        isValidClientBackup(incoming()) &&
+        isValidId(backupId) &&
+        (isSuperAdmin() || existing().ownerId == request.auth.uid) &&
+        incoming().id == existing().id &&
+        incoming().businessId == existing().businessId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().deletedByUid == existing().deletedByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['restoredAt', 'updatedAt']);
+      allow delete: if isEmailVerified() &&
+        isValidId(backupId) &&
+        (isSuperAdmin() || existing().ownerId == request.auth.uid);
+
+      match /records/{recordId} {
+        allow get: if isEmailVerified() &&
+          isValidId(backupId) &&
+          isValidId(recordId) &&
+          (isSuperAdmin() || existing().ownerId == request.auth.uid);
+        allow list: if isSuperAdmin() ||
+          (isEmailVerified() && resource.data.ownerId == request.auth.uid);
+        allow create: if isEmailVerified() &&
+          isValidId(backupId) &&
+          isValidId(recordId) &&
+          isValidClientBackupRecord(incoming()) &&
+          incoming().id == recordId &&
+          incoming().backupId == backupId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/clientBackups/$(backupId)) &&
+          get(/databases/$(database)/documents/clientBackups/$(backupId)).data.ownerId == incoming().ownerId &&
+          get(/databases/$(database)/documents/clientBackups/$(backupId)).data.businessId == incoming().businessId &&
+          (isSuperAdmin() || incoming().ownerId == request.auth.uid);
+        allow update: if false;
+        allow delete: if isEmailVerified() &&
+          isValidId(backupId) &&
+          isValidId(recordId) &&
+          (
+            isSuperAdmin() ||
+            existing().ownerId == request.auth.uid ||
+            (exists(/databases/$(database)/documents/clientBackups/$(backupId)) &&
+              get(/databases/$(database)/documents/clientBackups/$(backupId)).data.ownerId == request.auth.uid)
+          );
+      }
+    }
+
+    // Client Social Media Accounts (All Platforms)
+    match /socialAccounts/{accountId} {
+      allow get: if isEmailVerified() &&
+        isValidId(accountId) &&
+        (isSuperAdmin() || existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
+      allow list: if isSuperAdmin() ||
+        (isEmailVerified() && (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email));
+      allow create: if isEmailVerified() &&
+        isValidId(accountId) &&
+        isValidSocialAccount(incoming()) &&
+        incoming().id == accountId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/businesses/$(incoming().businessId)) &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.ownerId == incoming().ownerId &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.clientEmail == incoming().clientEmail &&
+        (isSuperAdmin() || (incoming().ownerId == request.auth.uid && isBusinessOwner(incoming().businessId)));
+      allow update: if isEmailVerified() &&
+        isValidSocialAccount(incoming()) &&
+        isValidId(accountId) &&
+        (isSuperAdmin() || (existing().ownerId == request.auth.uid && isBusinessOwner(existing().businessId))) &&
+        incoming().id == existing().id &&
+        incoming().businessId == existing().businessId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'platform', 'handle', 'profileUrl', 'status', 'postingCadence',
+          'followersCount', 'accessMethod', 'contentPillars', 'notes',
+          'lastPostedDate', 'clientEmail', 'businessName', 'updatedAt'
+        ]);
+      allow delete: if isEmailVerified() &&
+        isValidId(accountId) &&
+        (isSuperAdmin() || (existing().ownerId == request.auth.uid && isBusinessOwnerOrOrphan(existing().businessId)));
+    }
+
+    // Specialist VA Department Work Items
+    match /vaWorkItems/{itemId} {
+      allow get: if isEmailVerified() &&
+        isValidId(itemId) &&
+        (isSuperAdmin() || existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
+      allow list: if isSuperAdmin() ||
+        (isEmailVerified() && (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email));
+      allow create: if isEmailVerified() &&
+        isValidId(itemId) &&
+        isValidVaWorkItem(incoming()) &&
+        incoming().id == itemId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/businesses/$(incoming().businessId)) &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.ownerId == incoming().ownerId &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.clientEmail == incoming().clientEmail &&
+        (isSuperAdmin() || (incoming().ownerId == request.auth.uid && isBusinessOwner(incoming().businessId)));
+      allow update: if isEmailVerified() &&
+        isValidVaWorkItem(incoming()) &&
+        isValidId(itemId) &&
+        (isSuperAdmin() || (existing().ownerId == request.auth.uid && isBusinessOwner(existing().businessId))) &&
+        incoming().id == existing().id &&
+        incoming().businessId == existing().businessId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'vaType', 'title', 'deliverableTool', 'status', 'priority',
+          'dueDate', 'notes', 'clientEmail', 'businessName', 'updatedAt'
+        ]);
+      allow delete: if isEmailVerified() &&
+        isValidId(itemId) &&
+        (isSuperAdmin() || (existing().ownerId == request.auth.uid && isBusinessOwnerOrOrphan(existing().businessId)));
+    }
+
+    // WooCommerce & Shopify Client Storefronts
+    match /ecommerceStores/{storeId} {
+      allow get: if isEmailVerified() &&
+        isValidId(storeId) &&
+        (isSuperAdmin() || existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
+      allow list: if isSuperAdmin() ||
+        (isEmailVerified() && (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email));
+      allow create: if isEmailVerified() &&
+        isValidId(storeId) &&
+        isValidEcommerceStore(incoming()) &&
+        incoming().id == storeId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/businesses/$(incoming().businessId)) &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.ownerId == incoming().ownerId &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.clientEmail == incoming().clientEmail &&
+        (isSuperAdmin() || (incoming().ownerId == request.auth.uid && isBusinessOwner(incoming().businessId)));
+      allow update: if isEmailVerified() &&
+        isValidEcommerceStore(incoming()) &&
+        isValidId(storeId) &&
+        (isSuperAdmin() || (existing().ownerId == request.auth.uid && isBusinessOwner(existing().businessId))) &&
+        incoming().id == existing().id &&
+        incoming().businessId == existing().businessId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'platform', 'storeName', 'storeUrl', 'adminEmail', 'status',
+          'currency', 'monthlyOrdersTarget', 'lastSyncAt', 'lastSyncSummary',
+          'notes', 'clientEmail', 'businessName', 'updatedAt'
+        ]);
+      allow delete: if isEmailVerified() &&
+        isValidId(storeId) &&
+        (isSuperAdmin() || (existing().ownerId == request.auth.uid && isBusinessOwnerOrOrphan(existing().businessId)));
     }
   }
 }

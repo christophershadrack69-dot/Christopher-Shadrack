@@ -1,6 +1,7 @@
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import {
   BLUEPRINT_LIMITS,
+  formatTaskStatusLabel,
   normalizeEmail,
   sanitizeText,
   type AutomationRuleSettings,
@@ -42,7 +43,7 @@ export function getDefaultAutomationSettings(
       'Hi {{clientName}},\n\nWork has officially started on "{{taskTitle}}" for {{businessName}}.\n\nYou can follow live task updates and milestone progress anytime in your shared client portal:\n{{portalUrl}}\n\nBest,\n{{senderName}}',
     awaitingFeedbackSubject: '[{{businessName}}] Ready for Review: {{taskTitle}}',
     awaitingFeedbackBody:
-      'Hi {{clientName}},\n\n"{{taskTitle}}" is now Awaiting Feedback. Please review the latest deliverable and leave your approval or notes in your shared client portal:\n{{portalUrl}}\n\nBest,\n{{senderName}}',
+      'Hi {{clientName}},\n\n"{{taskTitle}}" is now Waiting. Please review the latest deliverable and leave your approval or notes in your shared client portal:\n{{portalUrl}}\n\nBest,\n{{senderName}}',
     completedSubject: '[{{businessName}}] Completed: {{taskTitle}}',
     completedBody:
       'Hi {{clientName}},\n\n"{{taskTitle}}" has been marked Completed and your project milestone progress has been updated automatically.\n\nView the final status and timeline in your shared client portal:\n{{portalUrl}}\n\nBest,\n{{senderName}}',
@@ -108,8 +109,11 @@ export async function triggerTaskStatusNotification(params: {
     clientName: business.clientName,
     businessName: business.name,
     taskTitle: task.title,
-    status: newStatus,
-    previousStatus,
+    status: formatTaskStatusLabel(newStatus),
+    previousStatus:
+      previousStatus === 'New Task'
+        ? 'New Task'
+        : formatTaskStatusLabel(previousStatus),
     senderName: effectiveSettings.senderName,
     portalUrl,
     notes: task.deliverableUrl ? `Deliverable: ${task.deliverableUrl}` : '',
@@ -129,10 +133,14 @@ export async function triggerTaskStatusNotification(params: {
     'Status update delivered to Shared Client Portal.';
   let emailDispatched = false;
 
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 10000);
+
   try {
     const response = await fetch('/api/notifications/send-email', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
       body: JSON.stringify({
         to: normalizeEmail(business.clientEmail),
         clientName: business.clientName,
@@ -166,7 +174,9 @@ export async function triggerTaskStatusNotification(params: {
     }
   } catch {
     deliveryMode = 'portal_only';
-    deliveryDetail = 'Published to Shared Client Portal (email endpoint unreachable).';
+    deliveryDetail = 'Published to Shared Client Portal (SMTP request timed out or unreachable).';
+  } finally {
+    window.clearTimeout(timeoutId);
   }
 
   const notificationId = `notif_${crypto.randomUUID().replace(/-/g, '')}`;

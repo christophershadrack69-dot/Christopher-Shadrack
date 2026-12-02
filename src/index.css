@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
@@ -10,8 +11,17 @@
   html,
   body {
     font-family: var(--font-sans);
-    background-color: #f8fafc;
+    background-color: #f4f6f9;
     color: #0f172a;
+    color-scheme: light;
+    overflow-x: clip;
+  }
+
+  html.dark,
+  html.dark body {
+    background-color: #020617;
+    color: #f1f5f9;
+    color-scheme: dark;
   }
 
   h1,
@@ -25,6 +35,20 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 767px) {
+  form input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  form select,
+  form textarea {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  form button[type="submit"] {
+    width: 100%;
+    min-height: 44px;
+  }
 }
 
 /* Official Google Sign-In Material Button Styling */
@@ -43,7 +67,7 @@
   font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   font-size: 13px;
   font-weight: 600;
-  height: 40px;
+  min-height: 40px;
   letter-spacing: 0.15px;
   outline: none;
   overflow: hidden;
@@ -61,6 +85,17 @@
 .gsi-material-button:hover:not(:disabled) {
   background-color: #f8fafc;
   border-color: #94a3b8;
+}
+
+html.dark .gsi-material-button {
+  background-color: #0f172a;
+  border-color: #334155;
+  color: #f8fafc;
+}
+
+html.dark .gsi-material-button:hover:not(:disabled) {
+  background-color: #1e293b;
+  border-color: #475569;
 }
 
 .gsi-material-button:disabled {

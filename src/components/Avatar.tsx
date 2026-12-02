@@ -9,12 +9,13 @@ interface AvatarProps {
 export function Avatar({ src, name, size = 'md' }: AvatarProps) {
   const [failed, setFailed] = useState(false);
 
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('') || 'C';
+  const initials =
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('') || 'C';
 
   const sizeClasses =
     size === 'sm'
@@ -26,7 +27,7 @@ export function Avatar({ src, name, size = 'md' }: AvatarProps) {
   if (!src || failed) {
     return (
       <div
-        className={`${sizeClasses} rounded-md bg-slate-100 border border-slate-200 text-slate-700 font-semibold flex items-center justify-center shrink-0 select-none`}
+        className={`${sizeClasses} rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold flex items-center justify-center shrink-0 select-none`}
         aria-label={name}
       >
         {initials}
@@ -40,7 +41,7 @@ export function Avatar({ src, name, size = 'md' }: AvatarProps) {
       alt={name}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className={`${sizeClasses} rounded-md object-cover border border-slate-200 bg-slate-100 shrink-0`}
+      className={`${sizeClasses} rounded-md object-cover border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 shrink-0`}
     />
   );
 }

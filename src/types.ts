@@ -1,6 +1,13 @@
 import type { Timestamp } from 'firebase/firestore';
 
-export type TaskStatus = 'To Do' | 'In Progress' | 'Awaiting Feedback' | 'Completed';
+export type ThemeMode = 'light' | 'dark';
+
+export type TaskStatus =
+  | 'To Do'
+  | 'In Progress'
+  | 'Awaiting Feedback'
+  | 'Completed'
+  | 'Archive';
 export type NotifiableTaskStatus = 'In Progress' | 'Awaiting Feedback' | 'Completed';
 export type TaskPriority = 'Low' | 'Medium' | 'High' | 'Urgent';
 
@@ -11,17 +18,66 @@ export type NeedUrgency = 'Normal' | 'Priority' | 'Critical';
 export type NeedStatus = 'Open' | 'Converted to Task' | 'Fulfilled' | 'Archived';
 export type DeliveryMode = 'email_and_portal' | 'portal_only' | 'email_failed';
 
+export type BillingCycle = 'monthly' | 'per_task' | 'per_hour';
+export type ServiceTier = 'Basic' | 'Standard' | 'Premium' | 'Custom';
+export type MeetingType =
+  | 'Consultation'
+  | 'Kickoff Call'
+  | 'Weekly Sync'
+  | 'Strategy Review';
+export type AppointmentStatus =
+  | 'Requested'
+  | 'Confirmed'
+  | 'Rescheduled'
+  | 'Completed'
+  | 'Cancelled';
+export type CurrencyCode = 'USD' | 'KES';
+export type PaymentMethod = 'M-Pesa' | 'Card' | 'Bank Transfer';
+export type PaymentStatus = 'Pending' | 'Paid' | 'Failed' | 'Refunded';
+
 export type NavSection =
   | 'overview'
+  | 'super_admin'
   | 'business'
   | 'tasks'
   | 'milestones'
   | 'needs'
+  | 'appointments'
+  | 'calendar'
+  | 'services'
+  | 'payments'
+  | 'messages'
+  | 'whatsapp'
+  | 'metricool'
+  | 'social'
+  | 'docs'
   | 'gmail'
   | 'notifications'
-  | 'automation';
+  | 'automation'
+  | 'backups'
+  | 'va_assistants'
+  | 'ecommerce';
 
 export type WorkspaceMode = 'va' | 'client_portal';
+
+export const SUPER_ADMIN_EMAIL = 'christophershadrack69@gmail.com';
+
+export function isBootstrappedSuperAdminEmail(email?: string | null): boolean {
+  return Boolean(email && email.trim().toLowerCase() === SUPER_ADMIN_EMAIL);
+}
+
+export type AdminRoleType = 'super_admin';
+
+export interface AdminRoleRecord {
+  uid: string;
+  email: string;
+  displayName: string;
+  role: AdminRoleType;
+  isActive: boolean;
+  grantedByUid: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
 
 export const BLUEPRINT_LIMITS = {
   idMax: 128,
@@ -32,17 +88,36 @@ export const BLUEPRINT_LIMITS = {
   urlMax: 500,
   notesMax: 2000,
   titleMax: 180,
+  appointmentTitleMax: 160,
   milestoneTitleMax: 140,
   descriptionMax: 2000,
+  serviceDescMax: 1500,
   milestoneDescMax: 1500,
   categoryMax: 60,
   dateMax: 30,
+  timeMax: 20,
   feedbackMax: 1500,
   subjectMax: 240,
   messageBodyMax: 3000,
   deliveryDetailMax: 300,
   templateSubjectMax: 200,
   templateBodyMax: 2000,
+  billingPeriodMax: 60,
+  mpesaPhoneMax: 30,
+  phoneMax: 40,
+  bioMax: 500,
+  referenceCodeMax: 120,
+  paymentNotesMax: 500,
+  attachmentLabelMax: 140,
+  channelsMax: 200,
+  platformMax: 60,
+  cadenceMax: 80,
+  accessMethodMax: 120,
+  contentPillarsMax: 500,
+  vaToolMax: 80,
+  storeUrlMax: 500,
+  syncSummaryMax: 500,
+  currencyCodeMax: 10,
 } as const;
 
 export function sanitizeText(value: string, maxLength: number): string {
@@ -58,15 +133,49 @@ export function clampNumber(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.round(value * 100) / 100));
 }
 
+export function formatBillingCycleLabel(cycle?: BillingCycle): string {
+  if (cycle === 'per_task') return 'per task';
+  if (cycle === 'per_hour') return 'per hour';
+  return 'monthly';
+}
+
+export function formatCurrencyAmount(amount: number, currency: CurrencyCode): string {
+  const safe = Number.isFinite(amount) ? amount : 0;
+  if (currency === 'KES') {
+    return `KES ${safe.toLocaleString('en-KE', { maximumFractionDigits: 0 })}`;
+  }
+  return `$${safe.toLocaleString('en-US', {
+    minimumFractionDigits: safe % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export function formatTaskStatusLabel(status: string): string {
+  if (status === 'To Do' || status === 'To do') return 'To do';
+  if (status === 'In Progress' || status === 'In progress') return 'In progress';
+  if (status === 'Awaiting Feedback' || status === 'Waiting') return 'Waiting';
+  if (status === 'Completed') return 'Completed';
+  if (status === 'Archive') return 'Archive';
+  return status;
+}
+
 export interface UserProfile {
   uid: string;
   displayName: string;
   email: string;
   photoUrl?: string;
   rolePreference: 'va' | 'client';
+  businessName?: string;
+  contactEmail?: string;
+  phone?: string;
+  location?: string;
+  website?: string;
+  bio?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
+
+export type MetricoolStatus = 'Connected' | 'Needs Setup' | 'Paused';
 
 export interface Business {
   id: string;
@@ -75,6 +184,12 @@ export interface Business {
   industry: string;
   clientName: string;
   clientEmail: string;
+  clientWhatsapp?: string;
+  vaWhatsapp?: string;
+  metricoolUrl?: string;
+  metricoolBrandName?: string;
+  metricoolChannels?: string;
+  metricoolStatus?: MetricoolStatus;
   avatarUrl?: string;
   retainerHoursMonthly: number;
   hoursLoggedMonthly: number;
@@ -83,6 +198,51 @@ export interface Business {
   autoNotifyOnProgress: boolean;
   autoNotifyOnFeedback: boolean;
   autoNotifyOnCompleted: boolean;
+  selectedServiceId?: string;
+  selectedServiceName?: string;
+  billingCycle?: BillingCycle;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type SocialAccountStatus =
+  | 'Active'
+  | 'Needs Access'
+  | 'Audit Required'
+  | 'Paused';
+
+export interface SocialAccount {
+  id: string;
+  businessId: string;
+  businessName: string;
+  ownerId: string;
+  clientEmail: string;
+  platform: string;
+  handle: string;
+  profileUrl?: string;
+  status: SocialAccountStatus;
+  postingCadence?: string;
+  followersCount: number;
+  accessMethod?: string;
+  contentPillars?: string;
+  notes?: string;
+  lastPostedDate?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface ServicePackage {
+  id: string;
+  ownerId: string;
+  name: string;
+  tier: ServiceTier;
+  description: string;
+  features: string;
+  priceUsd: number;
+  priceKes: number;
+  billingCycle: BillingCycle;
+  includedHoursMonthly: number;
+  isActive: boolean;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -106,6 +266,7 @@ export interface Task {
   lastNotifiedStatus?: string;
   milestoneId?: string;
   milestoneTitle?: string;
+  dependentTaskId?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -139,6 +300,71 @@ export interface ClientNeed {
   submittedBy: 'va' | 'client';
   resourceLink?: string;
   linkedTaskId?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface Appointment {
+  id: string;
+  businessId: string;
+  businessName: string;
+  ownerId: string;
+  clientName: string;
+  clientEmail: string;
+  title: string;
+  meetingType: MeetingType;
+  scheduledDate: string;
+  scheduledTime: string;
+  durationMinutes: number;
+  details: string;
+  meetingLink?: string;
+  status: AppointmentStatus;
+  requestedBy: 'va' | 'client';
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface PaymentRecord {
+  id: string;
+  businessId: string;
+  businessName: string;
+  ownerId: string;
+  clientName: string;
+  clientEmail: string;
+  serviceId?: string;
+  serviceName: string;
+  amount: number;
+  currency: CurrencyCode;
+  billingCycle: BillingCycle;
+  billingPeriod: string;
+  paymentMethod: PaymentMethod;
+  mpesaPhone?: string;
+  referenceCode: string;
+  notes?: string;
+  status: PaymentStatus;
+  paidDate: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type MessageType = 'message' | 'deliverable';
+
+export interface ClientMessage {
+  id: string;
+  businessId: string;
+  businessName: string;
+  ownerId: string;
+  clientEmail: string;
+  senderRole: 'va' | 'client';
+  senderName: string;
+  senderEmail: string;
+  messageType: MessageType;
+  body: string;
+  attachmentUrl?: string;
+  attachmentLabel?: string;
+  taskId?: string;
+  taskTitle?: string;
+  readByRecipient: boolean;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -178,3 +404,205 @@ export interface AutomationRuleSettings {
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
+
+export interface TimeEntry {
+  id: string;
+  businessId: string;
+  businessName: string;
+  taskId: string;
+  taskTitle: string;
+  ownerId: string;
+  clientEmail: string;
+  hours: number;
+  loggedDate: string;
+  source: 'timer' | 'manual' | 'seed';
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type ClientBackupReason = 'manual_delete' | 'clear_all';
+
+export type ClientChildCollectionName =
+  | 'tasks'
+  | 'milestones'
+  | 'needs'
+  | 'appointments'
+  | 'payments'
+  | 'messages'
+  | 'notifications'
+  | 'timeEntries'
+  | 'socialAccounts'
+  | 'vaWorkItems'
+  | 'ecommerceStores';
+
+export interface ClientBackupCounts {
+  tasks: number;
+  milestones: number;
+  needs: number;
+  appointments: number;
+  payments: number;
+  messages: number;
+  notifications: number;
+  timeEntries: number;
+  socialAccounts?: number;
+  vaWorkItems?: number;
+  ecommerceStores?: number;
+}
+
+export interface ClientBackup {
+  id: string;
+  businessId: string;
+  businessName: string;
+  clientName: string;
+  clientEmail: string;
+  ownerId: string;
+  deletedByUid: string;
+  deletedByEmail: string;
+  reason: ClientBackupReason;
+  businessData: Record<string, unknown>;
+  counts: ClientBackupCounts;
+  totalRecords: number;
+  restoredAt?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface ClientBackupRecord {
+  id: string;
+  backupId: string;
+  ownerId: string;
+  businessId: string;
+  collectionName: ClientChildCollectionName;
+  docId: string;
+  data: Record<string, unknown>;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type VaType =
+  | 'ecommerce_management'
+  | 'social_media_marketing'
+  | 'calendar_inbox_management'
+  | 'website_seo_growth'
+  | 'client_crm_followups'
+  | 'finance_bookkeeping_admin'
+  | 'graphics_video_content'
+  | 'research_sop_documentation';
+
+export type VaWorkStatus =
+  | 'Backlog'
+  | 'Active'
+  | 'Waiting Client'
+  | 'Delivered'
+  | 'Paused';
+
+export const VA_SPECIALTIES: {
+  id: VaType;
+  label: string;
+  description: string;
+  defaultToolLabel: string;
+  launchSection: NavSection;
+}[] = [
+  {
+    id: 'ecommerce_management',
+    label: 'E-Commerce & Store Ops',
+    description: 'WooCommerce & Shopify catalog updates, order fulfillment, and inventory sync.',
+    defaultToolLabel: 'WooCommerce / Shopify',
+    launchSection: 'ecommerce',
+  },
+  {
+    id: 'social_media_marketing',
+    label: 'Social Media & Content',
+    description: 'Channel audits, Metricool post queues, and engagement monitoring.',
+    defaultToolLabel: 'Social Accounts',
+    launchSection: 'social',
+  },
+  {
+    id: 'calendar_inbox_management',
+    label: 'Inbox & Calendar Ops',
+    description: 'Gmail triage, meeting coordination, and executive calendar blocking.',
+    defaultToolLabel: 'Gmail Inbox',
+    launchSection: 'gmail',
+  },
+  {
+    id: 'website_seo_growth',
+    label: 'Web Updates & SEO',
+    description: 'Landing page briefs, keyword research, and content optimization in Docs.',
+    defaultToolLabel: 'Google Docs',
+    launchSection: 'docs',
+  },
+  {
+    id: 'client_crm_followups',
+    label: 'Client CRM & Follow-Ups',
+    description: 'Client onboarding requests, portal approvals, and recurring follow-ups.',
+    defaultToolLabel: 'Client Needs',
+    launchSection: 'needs',
+  },
+  {
+    id: 'finance_bookkeeping_admin',
+    label: 'Billing & Payments Admin',
+    description: 'Retainer invoice tracking, M-Pesa/card reconciliation, and billing logs.',
+    defaultToolLabel: 'Payments',
+    launchSection: 'payments',
+  },
+  {
+    id: 'graphics_video_content',
+    label: 'Creative & Media Ops',
+    description: 'Campaign graphics scheduling, reel calendars, and brand kit coordination.',
+    defaultToolLabel: 'Metricool Planner',
+    launchSection: 'metricool',
+  },
+  {
+    id: 'research_sop_documentation',
+    label: 'Research & SOP Docs',
+    description: 'Standard operating procedures, playbooks, and executive research briefs.',
+    defaultToolLabel: 'Google Docs',
+    launchSection: 'docs',
+  },
+];
+
+export interface VaWorkItem {
+  id: string;
+  businessId: string;
+  businessName: string;
+  ownerId: string;
+  clientEmail: string;
+  vaType: VaType;
+  title: string;
+  deliverableTool: string;
+  status: VaWorkStatus;
+  priority: TaskPriority;
+  dueDate: string;
+  notes?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type EcommercePlatform = 'woocommerce' | 'shopify';
+
+export type EcommerceStoreStatus =
+  | 'Connected'
+  | 'Needs Credentials'
+  | 'Setup Pending'
+  | 'Paused';
+
+export interface EcommerceStore {
+  id: string;
+  businessId: string;
+  businessName: string;
+  ownerId: string;
+  clientEmail: string;
+  platform: EcommercePlatform;
+  storeName: string;
+  storeUrl: string;
+  adminEmail?: string;
+  status: EcommerceStoreStatus;
+  currency?: string;
+  monthlyOrdersTarget?: number;
+  lastSyncAt?: string;
+  lastSyncSummary?: string;
+  notes?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+

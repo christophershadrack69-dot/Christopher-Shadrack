@@ -2,19 +2,23 @@ interface GoogleSignInButtonProps {
   onClick: () => void;
   disabled?: boolean;
   label?: string;
+  fullWidthOnMobile?: boolean;
 }
 
 export function GoogleSignInButton({
   onClick,
   disabled = false,
   label = 'Sign in with Google',
+  fullWidthOnMobile = false,
 }: GoogleSignInButtonProps) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="gsi-material-button"
+      className={`gsi-material-button min-h-[44px] sm:min-h-[40px] ${
+        fullWidthOnMobile ? 'w-full sm:w-auto' : ''
+      }`}
     >
       <div className="gsi-material-button-content-wrapper">
         <div className="gsi-material-button-icon">
