@@ -137,7 +137,7 @@ service cloud.firestore {
           'avatarUrl', 'retainerHoursMonthly', 'hoursLoggedMonthly', 'status',
           'summaryNotes', 'autoNotifyOnProgress', 'autoNotifyOnFeedback',
           'autoNotifyOnCompleted', 'selectedServiceId', 'selectedServiceName',
-          'billingCycle', 'createdAt', 'updatedAt'
+          'billingCycle', 'billingCurrency', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
         isValidId(data.ownerId) &&
@@ -166,6 +166,7 @@ service cloud.firestore {
         isValidOptionalString(data, 'selectedServiceId', 128) &&
         isValidOptionalString(data, 'selectedServiceName', 120) &&
         (!('billingCycle' in data) || data.billingCycle in ['monthly', 'per_task', 'per_hour']) &&
+        (!('billingCurrency' in data) || data.billingCurrency in ['KES', 'USD']) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -179,7 +180,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'id', 'ownerId', 'name', 'tier', 'description', 'features',
           'priceUsd', 'priceKes', 'billingCycle', 'includedHoursMonthly',
-          'isActive', 'createdAt', 'updatedAt'
+          'isActive', 'isPopular', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
         isValidId(data.ownerId) &&
@@ -198,6 +199,7 @@ service cloud.firestore {
         data.includedHoursMonthly >= 0 &&
         data.includedHoursMonthly <= 1000 &&
         data.isActive is bool &&
+        (!('isPopular' in data) || data.isPopular is bool) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -521,7 +523,7 @@ service cloud.firestore {
         data.counts.keys().hasOnly([
           'tasks', 'milestones', 'needs', 'appointments',
           'payments', 'messages', 'notifications', 'timeEntries',
-          'socialAccounts', 'vaWorkItems', 'ecommerceStores'
+          'socialAccounts', 'vaWorkItems', 'ecommerceStores', 'accessChecklistItems'
         ]) &&
         data.counts.tasks is number && data.counts.tasks >= 0 &&
         data.counts.milestones is number && data.counts.milestones >= 0 &&
@@ -534,6 +536,7 @@ service cloud.firestore {
         (!('socialAccounts' in data.counts) || (data.counts.socialAccounts is number && data.counts.socialAccounts >= 0)) &&
         (!('vaWorkItems' in data.counts) || (data.counts.vaWorkItems is number && data.counts.vaWorkItems >= 0)) &&
         (!('ecommerceStores' in data.counts) || (data.counts.ecommerceStores is number && data.counts.ecommerceStores >= 0)) &&
+        (!('accessChecklistItems' in data.counts) || (data.counts.accessChecklistItems is number && data.counts.accessChecklistItems >= 0)) &&
         data.totalRecords is number &&
         data.totalRecords >= 0 &&
         data.totalRecords <= 100000 &&
@@ -558,7 +561,7 @@ service cloud.firestore {
         data.collectionName in [
           'tasks', 'milestones', 'needs', 'appointments',
           'payments', 'messages', 'notifications', 'timeEntries',
-          'socialAccounts', 'vaWorkItems', 'ecommerceStores'
+          'socialAccounts', 'vaWorkItems', 'ecommerceStores', 'accessChecklistItems'
         ] &&
         isValidId(data.docId) &&
         data.data is map &&
@@ -617,10 +620,10 @@ service cloud.firestore {
         isValidId(data.ownerId) &&
         isValidEmail(data.clientEmail) &&
         data.vaType in [
-          'ecommerce_management', 'social_media_marketing',
-          'calendar_inbox_management', 'website_seo_growth',
-          'client_crm_followups', 'finance_bookkeeping_admin',
-          'graphics_video_content', 'research_sop_documentation'
+          'admin', 'social_media',
+          'personal_brand', 'customer_support',
+          'ecommerce', 'bookkeeping',
+          'real_estate', 'research'
         ] &&
         isValidString(data.title, 1, 180) &&
         isValidString(data.deliverableTool, 0, 80) &&
@@ -658,6 +661,31 @@ service cloud.firestore {
         isValidOptionalString(data, 'lastSyncAt', 40) &&
         isValidOptionalString(data, 'lastSyncSummary', 500) &&
         isValidOptionalString(data, 'notes', 2000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAccessChecklistItem(data) {
+      return data.keys().hasAll([
+          'id', 'businessId', 'businessName', 'ownerId', 'clientEmail',
+          'channel', 'label', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'businessId', 'businessName', 'ownerId', 'clientEmail',
+          'channel', 'label', 'status', 'accessMethod', 'notes',
+          'receivedDate', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.businessId) &&
+        isValidString(data.businessName, 1, 120) &&
+        isValidId(data.ownerId) &&
+        isValidEmail(data.clientEmail) &&
+        data.channel in ['Instagram', 'Facebook', 'Gmail', 'Metricool', 'Website', 'Other'] &&
+        isValidString(data.label, 1, 80) &&
+        data.status in ['Received', 'Pending'] &&
+        isValidOptionalString(data, 'accessMethod', 120) &&
+        isValidOptionalString(data, 'notes', 500) &&
+        isValidOptionalString(data, 'receivedDate', 30) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -768,7 +796,7 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'name', 'tier', 'description', 'features', 'priceUsd', 'priceKes',
-          'billingCycle', 'includedHoursMonthly', 'isActive', 'updatedAt'
+          'billingCycle', 'includedHoursMonthly', 'isActive', 'isPopular', 'updatedAt'
         ]);
       allow delete: if isEmailVerified() &&
         isValidId(serviceId) &&
@@ -816,7 +844,7 @@ service cloud.firestore {
               'avatarUrl', 'retainerHoursMonthly', 'hoursLoggedMonthly', 'status',
               'summaryNotes', 'autoNotifyOnProgress', 'autoNotifyOnFeedback',
               'autoNotifyOnCompleted', 'selectedServiceId', 'selectedServiceName',
-              'billingCycle', 'updatedAt'
+              'billingCycle', 'billingCurrency', 'updatedAt'
             ])) ||
           // Tier 1: VA Owner manages business, retainer, package, or archived status
           (existing().ownerId == request.auth.uid && (
@@ -828,7 +856,7 @@ service cloud.firestore {
                 'avatarUrl', 'retainerHoursMonthly', 'hoursLoggedMonthly', 'status',
                 'summaryNotes', 'autoNotifyOnProgress', 'autoNotifyOnFeedback',
                 'autoNotifyOnCompleted', 'selectedServiceId', 'selectedServiceName',
-                'billingCycle', 'updatedAt'
+                'billingCycle', 'billingCurrency', 'updatedAt'
               ])) ||
             (existing().status == 'Archived' &&
               incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
@@ -1398,6 +1426,41 @@ service cloud.firestore {
         ]);
       allow delete: if isEmailVerified() &&
         isValidId(storeId) &&
+        (isSuperAdmin() || (existing().ownerId == request.auth.uid && isBusinessOwnerOrOrphan(existing().businessId)));
+    }
+
+    // Client Onboarding Access Checklist (status only; never stores passwords or secrets)
+    match /accessChecklistItems/{itemId} {
+      allow get: if isEmailVerified() &&
+        isValidId(itemId) &&
+        (isSuperAdmin() || existing().ownerId == request.auth.uid || existing().clientEmail == request.auth.token.email);
+      allow list: if isSuperAdmin() ||
+        (isEmailVerified() && (resource.data.ownerId == request.auth.uid || resource.data.clientEmail == request.auth.token.email));
+      allow create: if isEmailVerified() &&
+        isValidId(itemId) &&
+        isValidAccessChecklistItem(incoming()) &&
+        incoming().id == itemId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/businesses/$(incoming().businessId)) &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.ownerId == incoming().ownerId &&
+        get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.clientEmail == incoming().clientEmail &&
+        (isSuperAdmin() || (incoming().ownerId == request.auth.uid && isBusinessOwner(incoming().businessId)));
+      allow update: if isEmailVerified() &&
+        isValidAccessChecklistItem(incoming()) &&
+        isValidId(itemId) &&
+        (isSuperAdmin() || (existing().ownerId == request.auth.uid && isBusinessOwner(existing().businessId))) &&
+        incoming().id == existing().id &&
+        incoming().businessId == existing().businessId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'channel', 'label', 'status', 'accessMethod', 'notes',
+          'receivedDate', 'clientEmail', 'businessName', 'updatedAt'
+        ]);
+      allow delete: if isEmailVerified() &&
+        isValidId(itemId) &&
         (isSuperAdmin() || (existing().ownerId == request.auth.uid && isBusinessOwnerOrOrphan(existing().businessId)));
     }
   }

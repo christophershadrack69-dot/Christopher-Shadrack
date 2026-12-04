@@ -9,8 +9,10 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
+  normalizeVaType,
   VA_SPECIALTIES,
   type Business,
+  type BusinessWorkspaceTab,
   type NavSection,
   type TaskPriority,
   type VaType,
@@ -21,6 +23,9 @@ import {
 interface VaAssistantsHubViewProps {
   businesses: Business[];
   workItems: VaWorkItem[];
+  lockedBusinessId?: string;
+  selectedSpecialty?: 'all' | VaType;
+  onSelectSpecialty?: (specialty: 'all' | VaType) => void;
   onSaveWorkItem: (data: {
     id?: string;
     businessId: string;
@@ -36,25 +41,40 @@ interface VaAssistantsHubViewProps {
   onDeleteWorkItem: (item: VaWorkItem) => Promise<void>;
   onConvertToTask: (item: VaWorkItem) => void;
   onNavigateTool: (section: NavSection, businessId?: string) => void;
+  onOpenWorkspaceTab?: (tab: BusinessWorkspaceTab) => void;
 }
 
 export function VaAssistantsHubView({
   businesses,
   workItems,
+  lockedBusinessId,
+  selectedSpecialty: controlledSpecialty,
+  onSelectSpecialty,
   onSaveWorkItem,
   onUpdateStatus,
   onDeleteWorkItem,
   onConvertToTask,
   onNavigateTool,
+  onOpenWorkspaceTab,
 }: VaAssistantsHubViewProps) {
-  const [selectedSpecialty, setSelectedSpecialty] = useState<'all' | VaType>('all');
+  const [internalSpecialty, setInternalSpecialty] = useState<'all' | VaType>('all');
+  const selectedSpecialty = controlledSpecialty ?? internalSpecialty;
+  const setSelectedSpecialty = (next: 'all' | VaType) => {
+    if (onSelectSpecialty) {
+      onSelectSpecialty(next);
+    } else {
+      setInternalSpecialty(next);
+    }
+  };
   const [businessFilter, setBusinessFilter] = useState<string>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<VaWorkItem | null>(null);
-  const [formBusinessId, setFormBusinessId] = useState<string>(businesses[0]?.id || '');
-  const [formVaType, setFormVaType] = useState<VaType>('ecommerce_management');
+  const [formBusinessId, setFormBusinessId] = useState<string>(
+    lockedBusinessId || businesses[0]?.id || ''
+  );
+  const [formVaType, setFormVaType] = useState<VaType>('admin');
   const [formTitle, setFormTitle] = useState('');
-  const [formTool, setFormTool] = useState('WooCommerce / Shopify');
+  const [formTool, setFormTool] = useState('Gmail');
   const [formStatus, setFormStatus] = useState<VaWorkStatus>('Active');
   const [formPriority, setFormPriority] = useState<TaskPriority>('Medium');
   const [formDueDate, setFormDueDate] = useState(
@@ -63,20 +83,33 @@ export function VaAssistantsHubView({
   const [formNotes, setFormNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const effectiveBusinessFilter = lockedBusinessId || businessFilter;
+
+  const scopedToBusiness = useMemo(() => {
+    return workItems
+      .map((item) => ({ ...item, vaType: normalizeVaType(item.vaType) }))
+      .filter((item) =>
+        effectiveBusinessFilter !== 'all'
+          ? item.businessId === effectiveBusinessFilter
+          : true
+      );
+  }, [workItems, effectiveBusinessFilter]);
+
   const scopedItems = useMemo(() => {
-    return workItems.filter((item) => {
-      if (selectedSpecialty !== 'all' && item.vaType !== selectedSpecialty) return false;
-      if (businessFilter !== 'all' && item.businessId !== businessFilter) return false;
-      return true;
-    });
-  }, [workItems, selectedSpecialty, businessFilter]);
+    if (selectedSpecialty === 'all') return scopedToBusiness;
+    return scopedToBusiness.filter((item) => item.vaType === selectedSpecialty);
+  }, [scopedToBusiness, selectedSpecialty]);
 
   const openNewItemModal = (presetType?: VaType) => {
     const typeToUse =
-      presetType || (selectedSpecialty !== 'all' ? selectedSpecialty : 'ecommerce_management');
+      presetType || (selectedSpecialty !== 'all' ? selectedSpecialty : 'admin');
     const specMeta = VA_SPECIALTIES.find((s) => s.id === typeToUse);
     setEditingItem(null);
-    setFormBusinessId(businessFilter !== 'all' ? businessFilter : businesses[0]?.id || '');
+    setFormBusinessId(
+      effectiveBusinessFilter !== 'all'
+        ? effectiveBusinessFilter
+        : businesses[0]?.id || ''
+    );
     setFormVaType(typeToUse);
     setFormTitle('');
     setFormTool(specMeta?.defaultToolLabel || 'Deskline Workspace');
@@ -89,8 +122,8 @@ export function VaAssistantsHubView({
 
   const openEditItemModal = (item: VaWorkItem) => {
     setEditingItem(item);
-    setFormBusinessId(item.businessId);
-    setFormVaType(item.vaType);
+    setFormBusinessId(lockedBusinessId || item.businessId);
+    setFormVaType(normalizeVaType(item.vaType));
     setFormTitle(item.title);
     setFormTool(item.deliverableTool);
     setFormStatus(item.status);
@@ -102,12 +135,13 @@ export function VaAssistantsHubView({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formBusinessId || !formTitle.trim() || saving) return;
+    const targetBizId = lockedBusinessId || formBusinessId;
+    if (!targetBizId || !formTitle.trim() || saving) return;
     setSaving(true);
     try {
       await onSaveWorkItem({
         id: editingItem?.id,
-        businessId: formBusinessId,
+        businessId: targetBizId,
         vaType: formVaType,
         title: formTitle.trim(),
         deliverableTool: formTool.trim() || 'Deskline Workspace',
@@ -131,7 +165,7 @@ export function VaAssistantsHubView({
             <span>VA Services Hub</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Coordinate work streams across 8 specialized Virtual Assistant departments and convert deliverables into client tasks.
+            Coordinate work streams across 8 Virtual Assistant departments and convert deliverables into client tasks.
           </p>
         </div>
 
@@ -150,7 +184,7 @@ export function VaAssistantsHubView({
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {VA_SPECIALTIES.map((spec) => {
           const isSelected = selectedSpecialty === spec.id;
-          const deptItems = workItems.filter((item) => item.vaType === spec.id);
+          const deptItems = scopedToBusiness.filter((item) => item.vaType === spec.id);
           const activeCount = deptItems.filter((item) => item.status !== 'Delivered').length;
 
           return (
@@ -182,20 +216,31 @@ export function VaAssistantsHubView({
                 </p>
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => onNavigateTool(spec.launchSection)}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline"
-                >
-                  <span>Open {spec.defaultToolLabel}</span>
-                  <ArrowUpRight className="w-3 h-3" />
-                </button>
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap">
+                  {spec.links.map((link) => (
+                    <button
+                      key={link.label}
+                      type="button"
+                      onClick={() => {
+                        if (onOpenWorkspaceTab && link.businessTab) {
+                          onOpenWorkspaceTab(link.businessTab);
+                        } else {
+                          onNavigateTool(link.section, lockedBusinessId);
+                        }
+                      }}
+                      className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
+                    >
+                      <span>{link.label}</span>
+                      <ArrowUpRight className="w-3 h-3" />
+                    </button>
+                  ))}
+                </div>
                 <button
                   type="button"
                   disabled={businesses.length === 0}
                   onClick={() => openNewItemModal(spec.id)}
-                  className="text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white disabled:opacity-40"
+                  className="text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white disabled:opacity-40 ml-auto whitespace-nowrap"
                 >
                   + Queue
                 </button>
@@ -206,39 +251,54 @@ export function VaAssistantsHubView({
       </section>
 
       {/* Filter Bar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 flex-wrap">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-lg p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 flex-wrap">
           <button
             type="button"
             onClick={() => setSelectedSpecialty('all')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md ${
+            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
               selectedSpecialty === 'all'
                 ? 'bg-blue-600 text-white'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            All Departments ({workItems.length})
+            All Departments ({scopedToBusiness.length})
           </button>
-          {selectedSpecialty !== 'all' && (
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              Showing {VA_SPECIALTIES.find((s) => s.id === selectedSpecialty)?.label}
-            </span>
-          )}
+          {VA_SPECIALTIES.map((spec) => {
+            const count = scopedToBusiness.filter((item) => item.vaType === spec.id).length;
+            const active = selectedSpecialty === spec.id;
+            return (
+              <button
+                key={spec.id}
+                type="button"
+                onClick={() => setSelectedSpecialty(active ? 'all' : spec.id)}
+                className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                  active
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {spec.label} ({count})
+              </button>
+            );
+          })}
         </div>
 
-        <select
-          value={businessFilter}
-          onChange={(e) => setBusinessFilter(e.target.value)}
-          aria-label="Filter VA work items by client business"
-          className="text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-md px-3 py-2 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
-        >
-          <option value="all">All Client Businesses ({businesses.length})</option>
-          {businesses.map((biz) => (
-            <option key={biz.id} value={biz.id}>
-              {biz.name}
-            </option>
-          ))}
-        </select>
+        {!lockedBusinessId && (
+          <select
+            value={businessFilter}
+            onChange={(e) => setBusinessFilter(e.target.value)}
+            aria-label="Filter VA work items by client business"
+            className="text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-md px-3 py-2 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 shrink-0"
+          >
+            <option value="all">All Client Businesses ({businesses.length})</option>
+            {businesses.map((biz) => (
+              <option key={biz.id} value={biz.id}>
+                {biz.name}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       {/* Work Items Queue */}
@@ -392,9 +452,10 @@ export function VaAssistantsHubView({
                     Client Business
                   </label>
                   <select
-                    value={formBusinessId}
+                    value={lockedBusinessId || formBusinessId}
+                    disabled={Boolean(lockedBusinessId)}
                     onChange={(e) => setFormBusinessId(e.target.value)}
-                    className="w-full border border-slate-200 dark:border-slate-700 rounded-md px-3 py-2.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    className="w-full border border-slate-200 dark:border-slate-700 rounded-md px-3 py-2.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:opacity-75"
                   >
                     {businesses.map((b) => (
                       <option key={b.id} value={b.id}>

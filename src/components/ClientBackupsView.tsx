@@ -95,6 +95,7 @@ export function ClientBackupsView({
     { label: 'Social', value: backup.counts?.socialAccounts ?? 0 },
     { label: 'VA items', value: backup.counts?.vaWorkItems ?? 0 },
     { label: 'Stores', value: backup.counts?.ecommerceStores ?? 0 },
+    { label: 'Access checklist', value: backup.counts?.accessChecklistItems ?? 0 },
   ];
 
   return (
@@ -106,7 +107,7 @@ export function ClientBackupsView({
             <span>Client Deletion Backups</span>
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Every deleted client business and all linked tasks, timelines, appointments, messages, payments, notifications, time logs, social accounts, VA work items, and stores are backed up automatically before removal.
+            Every deleted client business and all linked tasks, timelines, appointments, messages, payments, notifications, time logs, social accounts, VA work items, stores, and access checklist records are backed up automatically before removal.
           </p>
         </div>
       </div>

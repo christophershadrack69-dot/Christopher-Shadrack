@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0F213B" />
+    <title>Offline — Deskline</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: -apple-system, BlinkMacSystemFont, "DM Sans", "Segoe UI", sans-serif;
+        background-color: #f4f6f9;
+        color: #0f172a;
+        display: flex;
+        flex-direction: column;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background-color: #020617;
+          color: #f1f5f9;
+        }
+        .card {
+          background-color: #0f172a !important;
+          border-color: #1e293b !important;
+        }
+        .muted {
+          color: #94a3b8 !important;
+        }
+      }
+      header {
+        background-color: #0f213b;
+        border-bottom: 1px solid #1a3152;
+        color: #ffffff;
+        padding: 14px 24px;
+        font-weight: 700;
+        font-size: 18px;
+        letter-spacing: -0.02em;
+      }
+      main {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 16px;
+      }
+      .card {
+        width: 100%;
+        max-width: 440px;
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 32px 24px;
+        text-align: center;
+      }
+      .logo {
+        width: 56px;
+        height: 56px;
+        border-radius: 12px;
+        margin: 0 auto 16px;
+        display: block;
+      }
+      h1 {
+        margin: 0 0 10px;
+        font-size: 20px;
+        font-weight: 700;
+      }
+      p {
+        margin: 0 0 24px;
+        font-size: 14px;
+        line-height: 1.6;
+        color: #475569;
+      }
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 10px 22px;
+        border: none;
+        border-radius: 6px;
+        background-color: #2563eb;
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:hover {
+        background-color: #1d4ed8;
+      }
+    </style>
+  </head>
+  <body>
+    <header>Deskline</header>
+    <main>
+      <section class="card">
+        <img src="/icon.svg" alt="Deskline logo" class="logo" />
+        <h1>You are currently offline</h1>
+        <p class="muted">
+          Deskline needs an internet connection to load live tasks, client messages, and payments. Reconnect to continue where you left off.
+        </p>
+        <button type="button" onclick="window.location.reload()">Try again</button>
+      </section>
+    </main>
+  </body>
+</html>

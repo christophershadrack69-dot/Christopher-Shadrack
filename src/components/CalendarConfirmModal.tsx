@@ -6,6 +6,8 @@ export type CalendarActionType = 'create_event' | 'delete_event';
 export interface PendingCalendarAction {
   actionType: CalendarActionType;
   eventId?: string;
+  appointmentId?: string;
+  createGoogleMeet?: boolean;
   summary: string;
   date: string;
   time: string;
@@ -36,6 +38,9 @@ export function CalendarConfirmModal({
   const [attendeeEmail, setAttendeeEmail] = useState(action.attendeeEmail);
   const [location, setLocation] = useState(action.location);
   const [description, setDescription] = useState(action.description);
+  const [createGoogleMeet, setCreateGoogleMeet] = useState(
+    Boolean(action.createGoogleMeet)
+  );
   const [submitting, setSubmitting] = useState(false);
 
   const isDelete = action.actionType === 'delete_event';
@@ -52,8 +57,9 @@ export function CalendarConfirmModal({
         time,
         durationMinutes: Math.max(15, Number(durationMinutes) || 30),
         attendeeEmail: attendeeEmail.trim(),
-        location: location.trim(),
+        location: createGoogleMeet ? '' : location.trim(),
         description,
+        createGoogleMeet,
       });
       onClose();
     } finally {
@@ -190,13 +196,35 @@ export function CalendarConfirmModal({
                   <input
                     type="text"
                     maxLength={500}
-                    value={location}
+                    disabled={createGoogleMeet}
+                    value={createGoogleMeet ? '' : location}
                     onChange={(e) => setLocation(e.target.value)}
-                    placeholder="https://meet.google.com/..."
-                    className={inputClass}
+                    placeholder={
+                      createGoogleMeet
+                        ? 'Google Meet link will be created automatically'
+                        : 'https://zoom.us/j/... or https://meet.google.com/...'
+                    }
+                    className={`${inputClass} disabled:opacity-60`}
                   />
                 </div>
               </div>
+
+              <label className="flex items-start gap-2.5 p-3 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={createGoogleMeet}
+                  onChange={(e) => setCreateGoogleMeet(e.target.checked)}
+                  className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+                />
+                <span className="text-xs leading-relaxed">
+                  <span className="font-semibold text-slate-800 dark:text-slate-100 block">
+                    Create Google Meet link
+                  </span>
+                  <span className="text-slate-500 dark:text-slate-400">
+                    Generates a Google Meet room on the Calendar event{action.appointmentId ? ' and saves it to this appointment' : ''}.
+                  </span>
+                </span>
+              </label>
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">

@@ -25,6 +25,12 @@ interface GoogleCalendarApiEvent {
   location?: string;
   htmlLink?: string;
   hangoutLink?: string;
+  conferenceData?: {
+    entryPoints?: Array<{
+      entryPointType?: string;
+      uri?: string;
+    }>;
+  };
   status?: string;
   start?: { date?: string; dateTime?: string; timeZone?: string };
   end?: { date?: string; dateTime?: string; timeZone?: string };
@@ -63,6 +69,32 @@ async function calendarFetch(
     throw new Error(`Google Calendar API error (${res.status}): ${errText}`);
   }
   return res;
+}
+
+function extractMeetUrl(ev: GoogleCalendarApiEvent): string {
+  if (ev.hangoutLink) return ev.hangoutLink;
+  const videoEntry = ev.conferenceData?.entryPoints?.find(
+    (ep) => ep.entryPointType === 'video' && ep.uri
+  );
+  return videoEntry?.uri ?? '';
+}
+
+export async function createGoogleMeetSpace(
+  accessToken: string
+): Promise<string> {
+  const res = await fetch('https://meet.googleapis.com/v2/spaces', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({}),
+  });
+  if (!res.ok) {
+    return '';
+  }
+  const data = (await res.json()) as { meetingUri?: string };
+  return data.meetingUri ?? '';
 }
 
 function toLocalDateStr(d: Date): string {
@@ -123,7 +155,7 @@ export async function listGoogleCalendarEvents(
         description: ev.description ?? '',
         location: ev.location ?? '',
         htmlLink: ev.htmlLink ?? '',
-        hangoutLink: ev.hangoutLink ?? '',
+        hangoutLink: extractMeetUrl(ev),
         startDate,
         startTime,
         endDate,
@@ -151,6 +183,7 @@ export async function createGoogleCalendarEvent(
     description?: string;
     location?: string;
     attendeeEmail?: string;
+    createMeetLink?: boolean;
   }
 ): Promise<GoogleCalendarEvent> {
   const [y, m, d] = params.date.split('-').map(Number);
@@ -178,24 +211,38 @@ export async function createGoogleCalendarEvent(
     body.attendees = [{ email: params.attendeeEmail.trim() }];
   }
 
-  const res = await calendarFetch(
-    accessToken,
-    'https://www.googleapis.com/calendar/v3/calendars/primary/events',
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    }
-  );
+  if (params.createMeetLink) {
+    body.conferenceData = {
+      createRequest: {
+        requestId: `deskline-${crypto.randomUUID()}`,
+        conferenceSolutionKey: { type: 'hangoutsMeet' },
+      },
+    };
+  }
+
+  const endpoint = params.createMeetLink
+    ? 'https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1'
+    : 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+
+  const res = await calendarFetch(accessToken, endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
   const created = (await res.json()) as GoogleCalendarApiEvent;
+
+  let meetUrl = extractMeetUrl(created);
+  if (params.createMeetLink && !meetUrl) {
+    meetUrl = await createGoogleMeetSpace(accessToken);
+  }
 
   return {
     id: created.id,
     summary: created.summary || params.summary,
     description: created.description ?? '',
-    location: created.location ?? '',
+    location: created.location ?? meetUrl,
     htmlLink: created.htmlLink ?? '',
-    hangoutLink: created.hangoutLink ?? '',
+    hangoutLink: meetUrl,
     startDate: params.date,
     startTime: params.time,
     endDate: toLocalDateStr(end),

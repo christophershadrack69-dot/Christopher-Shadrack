@@ -51,6 +51,7 @@ export type NavSection =
   | 'metricool'
   | 'social'
   | 'docs'
+  | 'sheets'
   | 'gmail'
   | 'notifications'
   | 'automation'
@@ -118,6 +119,8 @@ export const BLUEPRINT_LIMITS = {
   storeUrlMax: 500,
   syncSummaryMax: 500,
   currencyCodeMax: 10,
+  accessLabelMax: 80,
+  accessNotesMax: 500,
 } as const;
 
 export function sanitizeText(value: string, maxLength: number): string {
@@ -201,6 +204,7 @@ export interface Business {
   selectedServiceId?: string;
   selectedServiceName?: string;
   billingCycle?: BillingCycle;
+  billingCurrency?: CurrencyCode;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -243,6 +247,7 @@ export interface ServicePackage {
   billingCycle: BillingCycle;
   includedHoursMonthly: number;
   isActive: boolean;
+  isPopular?: boolean;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -433,7 +438,8 @@ export type ClientChildCollectionName =
   | 'timeEntries'
   | 'socialAccounts'
   | 'vaWorkItems'
-  | 'ecommerceStores';
+  | 'ecommerceStores'
+  | 'accessChecklistItems';
 
 export interface ClientBackupCounts {
   tasks: number;
@@ -447,6 +453,7 @@ export interface ClientBackupCounts {
   socialAccounts?: number;
   vaWorkItems?: number;
   ecommerceStores?: number;
+  accessChecklistItems?: number;
 }
 
 export interface ClientBackup {
@@ -480,14 +487,46 @@ export interface ClientBackupRecord {
 }
 
 export type VaType =
-  | 'ecommerce_management'
-  | 'social_media_marketing'
-  | 'calendar_inbox_management'
-  | 'website_seo_growth'
-  | 'client_crm_followups'
-  | 'finance_bookkeeping_admin'
-  | 'graphics_video_content'
-  | 'research_sop_documentation';
+  | 'admin'
+  | 'social_media'
+  | 'personal_brand'
+  | 'customer_support'
+  | 'ecommerce'
+  | 'bookkeeping'
+  | 'real_estate'
+  | 'research';
+
+export const VA_TYPE_IDS: readonly VaType[] = [
+  'admin',
+  'social_media',
+  'personal_brand',
+  'customer_support',
+  'ecommerce',
+  'bookkeeping',
+  'real_estate',
+  'research',
+];
+
+export const LEGACY_VA_TYPE_MAP: Record<string, VaType> = {
+  calendar_inbox_management: 'admin',
+  social_media_marketing: 'social_media',
+  graphics_video_content: 'personal_brand',
+  client_crm_followups: 'customer_support',
+  ecommerce_management: 'ecommerce',
+  finance_bookkeeping_admin: 'bookkeeping',
+  website_seo_growth: 'research',
+  research_sop_documentation: 'research',
+};
+
+export function isCurrentVaType(raw?: string | null): raw is VaType {
+  return Boolean(raw && (VA_TYPE_IDS as readonly string[]).includes(raw));
+}
+
+export function normalizeVaType(raw?: string | null): VaType {
+  if (isCurrentVaType(raw)) return raw;
+  if (raw && raw in LEGACY_VA_TYPE_MAP) return LEGACY_VA_TYPE_MAP[raw];
+  return 'admin';
+}
 
 export type VaWorkStatus =
   | 'Backlog'
@@ -496,68 +535,109 @@ export type VaWorkStatus =
   | 'Delivered'
   | 'Paused';
 
+export type BusinessWorkspaceTab =
+  | 'tasks'
+  | 'timeline'
+  | 'calendar'
+  | 'needs'
+  | 'appointments'
+  | 'payments'
+  | 'messages'
+  | 'departments'
+  | 'social'
+  | 'ecommerce'
+  | 'access'
+  | 'docs'
+  | 'sheets'
+  | 'gmail'
+  | 'updates';
+
+export interface VaSpecialtyLink {
+  label: string;
+  section: NavSection;
+  businessTab?: BusinessWorkspaceTab;
+}
+
 export const VA_SPECIALTIES: {
   id: VaType;
   label: string;
   description: string;
   defaultToolLabel: string;
   launchSection: NavSection;
+  links: VaSpecialtyLink[];
 }[] = [
   {
-    id: 'ecommerce_management',
-    label: 'E-Commerce & Store Ops',
-    description: 'WooCommerce & Shopify catalog updates, order fulfillment, and inventory sync.',
-    defaultToolLabel: 'WooCommerce / Shopify',
-    launchSection: 'ecommerce',
+    id: 'admin',
+    label: 'Admin',
+    description: 'Inbox, Calendar, Files',
+    defaultToolLabel: 'Gmail',
+    launchSection: 'gmail',
+    links: [
+      { label: 'Gmail', section: 'gmail', businessTab: 'gmail' },
+      { label: 'Calendar', section: 'calendar', businessTab: 'calendar' },
+      { label: 'Docs', section: 'docs', businessTab: 'docs' },
+    ],
   },
   {
-    id: 'social_media_marketing',
-    label: 'Social Media & Content',
-    description: 'Channel audits, Metricool post queues, and engagement monitoring.',
+    id: 'social_media',
+    label: 'Social Media',
+    description: 'Posts, Comments, DMs',
     defaultToolLabel: 'Social Accounts',
     launchSection: 'social',
+    links: [
+      { label: 'Social Accounts', section: 'social', businessTab: 'social' },
+      { label: 'Metricool', section: 'metricool' },
+    ],
   },
   {
-    id: 'calendar_inbox_management',
-    label: 'Inbox & Calendar Ops',
-    description: 'Gmail triage, meeting coordination, and executive calendar blocking.',
-    defaultToolLabel: 'Gmail Inbox',
-    launchSection: 'gmail',
+    id: 'personal_brand',
+    label: 'Personal Brand',
+    description: 'Support for creators',
+    defaultToolLabel: 'Deskline Workspace',
+    launchSection: 'va_assistants',
+    links: [],
   },
   {
-    id: 'website_seo_growth',
-    label: 'Web Updates & SEO',
-    description: 'Landing page briefs, keyword research, and content optimization in Docs.',
-    defaultToolLabel: 'Google Docs',
-    launchSection: 'docs',
+    id: 'customer_support',
+    label: 'Customer Support',
+    description: 'Customer questions',
+    defaultToolLabel: 'Deskline Workspace',
+    launchSection: 'va_assistants',
+    links: [],
   },
   {
-    id: 'client_crm_followups',
-    label: 'Client CRM & Follow-Ups',
-    description: 'Client onboarding requests, portal approvals, and recurring follow-ups.',
-    defaultToolLabel: 'Client Needs',
-    launchSection: 'needs',
+    id: 'ecommerce',
+    label: 'Ecommerce',
+    description: 'Orders and Listings',
+    defaultToolLabel: 'WooCommerce / Shopify',
+    launchSection: 'ecommerce',
+    links: [
+      { label: 'WooCommerce / Shopify', section: 'ecommerce', businessTab: 'ecommerce' },
+    ],
   },
   {
-    id: 'finance_bookkeeping_admin',
-    label: 'Billing & Payments Admin',
-    description: 'Retainer invoice tracking, M-Pesa/card reconciliation, and billing logs.',
+    id: 'bookkeeping',
+    label: 'Bookkeeping',
+    description: 'Invoices and Records',
     defaultToolLabel: 'Payments',
     launchSection: 'payments',
+    links: [{ label: 'Payments', section: 'payments', businessTab: 'payments' }],
   },
   {
-    id: 'graphics_video_content',
-    label: 'Creative & Media Ops',
-    description: 'Campaign graphics scheduling, reel calendars, and brand kit coordination.',
-    defaultToolLabel: 'Metricool Planner',
-    launchSection: 'metricool',
+    id: 'real_estate',
+    label: 'Real Estate',
+    description: 'Listings and Leads',
+    defaultToolLabel: 'Deskline Workspace',
+    launchSection: 'va_assistants',
+    links: [],
   },
   {
-    id: 'research_sop_documentation',
-    label: 'Research & SOP Docs',
-    description: 'Standard operating procedures, playbooks, and executive research briefs.',
-    defaultToolLabel: 'Google Docs',
+    id: 'research',
+    label: 'Research',
+    description: 'Data and Reports',
+    defaultToolLabel: 'Docs',
     launchSection: 'docs',
+    links: [{ label: 'Docs', section: 'docs', businessTab: 'docs' }],
   },
 ];
 
@@ -602,6 +682,32 @@ export interface EcommerceStore {
   lastSyncAt?: string;
   lastSyncSummary?: string;
   notes?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type AccessChecklistChannel =
+  | 'Instagram'
+  | 'Facebook'
+  | 'Gmail'
+  | 'Metricool'
+  | 'Website'
+  | 'Other';
+
+export type AccessChecklistStatus = 'Received' | 'Pending';
+
+export interface AccessChecklistItem {
+  id: string;
+  businessId: string;
+  businessName: string;
+  ownerId: string;
+  clientEmail: string;
+  channel: AccessChecklistChannel;
+  label: string;
+  status: AccessChecklistStatus;
+  accessMethod?: string;
+  notes?: string;
+  receivedDate?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }

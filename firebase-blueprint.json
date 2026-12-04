@@ -239,6 +239,11 @@
           "type": "string",
           "enum": ["monthly", "per_task", "per_hour"]
         },
+        "billingCurrency": {
+          "type": "string",
+          "enum": ["KES", "USD"],
+          "description": "Preferred client billing currency (KES or USD)."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -832,6 +837,10 @@
         "isActive": {
           "type": "boolean"
         },
+        "isPopular": {
+          "type": "boolean",
+          "description": "Highlights a package with the Most popular badge."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -1294,7 +1303,8 @@
             "timeEntries",
             "socialAccounts",
             "vaWorkItems",
-            "ecommerceStores"
+            "ecommerceStores",
+            "accessChecklistItems"
           ]
         },
         "docId": {
@@ -1455,14 +1465,14 @@
         "vaType": {
           "type": "string",
           "enum": [
-            "ecommerce_management",
-            "social_media_marketing",
-            "calendar_inbox_management",
-            "website_seo_growth",
-            "client_crm_followups",
-            "finance_bookkeeping_admin",
-            "graphics_video_content",
-            "research_sop_documentation"
+            "admin",
+            "social_media",
+            "personal_brand",
+            "customer_support",
+            "ecommerce",
+            "bookkeeping",
+            "real_estate",
+            "research"
           ]
         },
         "title": {
@@ -1608,6 +1618,83 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "AccessChecklistItem": {
+      "title": "AccessChecklistItem",
+      "description": "Onboarding access status tracker per client channel (Received or Pending). Never stores passwords or secrets.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["Instagram", "Facebook", "Gmail", "Metricool", "Website", "Other"]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Received", "Pending"]
+        },
+        "accessMethod": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "receivedDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "businessId",
+        "businessName",
+        "ownerId",
+        "clientEmail",
+        "channel",
+        "label",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1675,13 +1762,17 @@
       "schema": { "$ref": "#/entities/EcommerceStore" },
       "description": "Client WooCommerce and Shopify storefronts managed by the VA."
     },
+    "/accessChecklistItems/{itemId}": {
+      "schema": { "$ref": "#/entities/AccessChecklistItem" },
+      "description": "Client onboarding access checklist statuses (Received/Pending) per channel; passwords are never stored."
+    },
     "/clientBackups/{backupId}": {
       "schema": { "$ref": "#/entities/ClientBackup" },
       "description": "Automatic snapshot metadata created whenever a client business is deleted."
     },
     "/clientBackups/{backupId}/records/{recordId}": {
       "schema": { "$ref": "#/entities/ClientBackupRecord" },
-      "description": "Backed-up child records (tasks, milestones, needs, appointments, payments, messages, notifications, timeEntries, socialAccounts, vaWorkItems, ecommerceStores) for a deleted client."
+      "description": "Backed-up child records (tasks, milestones, needs, appointments, payments, messages, notifications, timeEntries, socialAccounts, vaWorkItems, ecommerceStores, accessChecklistItems) for a deleted client."
     }
   }
 }

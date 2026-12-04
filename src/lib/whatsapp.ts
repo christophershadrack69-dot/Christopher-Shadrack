@@ -17,6 +17,8 @@ export function normalizeWhatsappDigits(phone?: string | null): string {
   let digits = trimmed.replace(/[^\d]/g, '');
   if (trimmed.startsWith('00') && digits.startsWith('00')) {
     digits = digits.slice(2);
+  } else if (/^0[17]\d{8}$/.test(digits)) {
+    digits = `254${digits.slice(1)}`;
   }
   return digits;
 }

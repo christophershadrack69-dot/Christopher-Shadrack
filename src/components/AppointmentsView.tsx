@@ -21,6 +21,7 @@ interface AppointmentsViewProps {
     durationMinutes: number;
     details: string;
     meetingLink: string;
+    createGoogleMeet?: boolean;
     status: AppointmentStatus;
   }) => Promise<void>;
   onUpdateAppointment: (
@@ -292,6 +293,7 @@ export function AppointmentModal({
     durationMinutes: number;
     details: string;
     meetingLink: string;
+    createGoogleMeet?: boolean;
     status: AppointmentStatus;
   }) => Promise<void>;
 }) {
@@ -307,6 +309,7 @@ export function AppointmentModal({
   const [durationMinutes, setDurationMinutes] = useState('30');
   const [details, setDetails] = useState('');
   const [meetingLink, setMeetingLink] = useState('');
+  const [createGoogleMeet, setCreateGoogleMeet] = useState(false);
   const [status, setStatus] = useState<AppointmentStatus>('Confirmed');
   const [saving, setSaving] = useState(false);
 
@@ -323,7 +326,8 @@ export function AppointmentModal({
         scheduledTime,
         durationMinutes: Number(durationMinutes) || 30,
         details,
-        meetingLink,
+        meetingLink: createGoogleMeet ? '' : meetingLink,
+        createGoogleMeet,
         status,
       });
       onClose();
@@ -458,18 +462,40 @@ export function AppointmentModal({
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Video / Call Link (Optional)
+                Video / Call Link (Zoom or custom, optional)
               </label>
               <input
                 type="url"
                 maxLength={500}
-                value={meetingLink}
+                disabled={createGoogleMeet}
+                value={createGoogleMeet ? '' : meetingLink}
                 onChange={(e) => setMeetingLink(e.target.value)}
-                placeholder="https://meet.google.com/..."
-                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                placeholder={
+                  createGoogleMeet
+                    ? 'Google Meet link will be created automatically'
+                    : 'https://zoom.us/j/... or https://meet.google.com/...'
+                }
+                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:opacity-60"
               />
             </div>
           </div>
+
+          <label className="flex items-start gap-2.5 p-3 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={createGoogleMeet}
+              onChange={(e) => setCreateGoogleMeet(e.target.checked)}
+              className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+            />
+            <span className="text-xs leading-relaxed">
+              <span className="font-semibold text-slate-800 dark:text-slate-100 block">
+                Create Google Meet link
+              </span>
+              <span className="text-slate-500 dark:text-slate-400">
+                Adds this appointment to Google Calendar with a live Google Meet link and saves it on the booking. Leave unchecked to paste a Zoom or custom link above.
+              </span>
+            </span>
+          </label>
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">

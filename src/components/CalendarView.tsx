@@ -713,6 +713,8 @@ export function CalendarView({
                             const appt = item.rawAppointment!;
                             onRequestCalendarAction({
                               actionType: 'create_event',
+                              appointmentId: appt.id,
+                              createGoogleMeet: !appt.meetingLink,
                               summary: `${appt.title} (${appt.businessName})`,
                               date: appt.scheduledDate,
                               time: appt.scheduledTime,

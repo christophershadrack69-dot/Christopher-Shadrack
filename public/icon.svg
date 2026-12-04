@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Deskline D logo">
+  <rect width="512" height="512" rx="96" fill="#0F213B" />
+  <rect x="136" y="128" width="52" height="256" rx="14" fill="#2563EB" />
+  <path
+    d="M168 128h88c79.5 0 136 53.5 136 128s-56.5 128-136 128h-88v-52h84c50 0 84-32.5 84-76s-34-76-84-76h-84v-52z"
+    fill="#FFFFFF"
+  />
+</svg>

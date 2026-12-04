@@ -9,6 +9,7 @@ import {
   type BillingCycle,
   type Business,
   type BusinessStatus,
+  type CurrencyCode,
   type MetricoolStatus,
   type ServicePackage,
 } from '../types';
@@ -32,6 +33,7 @@ export interface EditClientFormData {
   selectedServiceId: string;
   selectedServiceName: string;
   billingCycle: BillingCycle;
+  billingCurrency: CurrencyCode;
 }
 
 interface EditClientModalProps {
@@ -77,6 +79,9 @@ export function EditClientModal({
   );
   const [billingCycle, setBillingCycle] = useState<BillingCycle>(
     business.billingCycle ?? 'monthly'
+  );
+  const [billingCurrency, setBillingCurrency] = useState<CurrencyCode>(
+    business.billingCurrency ?? 'KES'
   );
   const [retainerHoursMonthly, setRetainerHoursMonthly] = useState(
     String(business.retainerHoursMonthly ?? 0)
@@ -169,6 +174,7 @@ export function EditClientModal({
         selectedServiceId: sanitizeText(selectedServiceId, BLUEPRINT_LIMITS.idMax),
         selectedServiceName: sanitizeText(nextServiceName, BLUEPRINT_LIMITS.nameMax),
         billingCycle,
+        billingCurrency,
       });
       onClose();
     } catch (err) {
@@ -407,7 +413,7 @@ export function EditClientModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label
                   htmlFor="edit-business-status"
@@ -426,6 +432,25 @@ export function EditClientModal({
                   <option value="Onboarding">Onboarding</option>
                   <option value="Paused">Paused</option>
                   <option value="Archived">Archived</option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="edit-business-currency"
+                  className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                >
+                  Billing Currency
+                </label>
+                <select
+                  id="edit-business-currency"
+                  disabled={isArchivedLocked || saving}
+                  value={billingCurrency}
+                  onChange={(e) => setBillingCurrency(e.target.value as CurrencyCode)}
+                  className={inputClass}
+                >
+                  <option value="KES">KES (M-Pesa)</option>
+                  <option value="USD">USD (Card / Bank Transfer)</option>
                 </select>
               </div>
 
@@ -468,7 +493,11 @@ export function EditClientModal({
                   <option value="">Custom Retainer</option>
                   {services.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.name} (${s.priceUsd} / {formatBillingCycleLabel(s.billingCycle)})
+                      {s.name} (
+                      {billingCurrency === 'KES'
+                        ? `KES ${s.priceKes.toLocaleString('en-KE')}`
+                        : `$${s.priceUsd}`}{' '}
+                      / {formatBillingCycleLabel(s.billingCycle)})
                     </option>
                   ))}
                 </select>

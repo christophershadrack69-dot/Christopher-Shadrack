@@ -11,6 +11,7 @@ import {
   type Business,
   type BusinessStatus,
   type ClientNeed,
+  type CurrencyCode,
   type MetricoolStatus,
   type Milestone,
   type MilestoneStatus,
@@ -50,6 +51,7 @@ interface BusinessModalProps {
     selectedServiceId?: string;
     selectedServiceName?: string;
     billingCycle?: BillingCycle;
+    billingCurrency?: CurrencyCode;
   }) => Promise<void>;
   onDelete?: (business: Business) => Promise<void>;
 }
@@ -86,8 +88,11 @@ export function BusinessModal({
   const [billingCycle, setBillingCycle] = useState<BillingCycle>(
     initial?.billingCycle ?? 'monthly'
   );
+  const [billingCurrency, setBillingCurrency] = useState<CurrencyCode>(
+    initial?.billingCurrency ?? 'KES'
+  );
   const [retainerHoursMonthly, setRetainerHoursMonthly] = useState(
-    String(initial?.retainerHoursMonthly ?? 20)
+    String(initial?.retainerHoursMonthly ?? 10)
   );
   const [hoursLoggedMonthly, setHoursLoggedMonthly] = useState(
     String(initial?.hoursLoggedMonthly ?? 0)
@@ -141,6 +146,7 @@ export function BusinessModal({
         selectedServiceId: svc ? svc.id : '',
         selectedServiceName: svc ? svc.name : '',
         billingCycle,
+        billingCurrency,
       });
       onClose();
     } finally {
@@ -326,8 +332,8 @@ export function BusinessModal({
             </div>
           </div>
 
-          {services.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {services.length > 0 && (
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Service Package
@@ -340,27 +346,44 @@ export function BusinessModal({
                   <option value="">Custom Retainer</option>
                   {services.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.name} (${s.priceUsd} / {formatBillingCycleLabel(s.billingCycle)})
+                      {s.name} (
+                      {billingCurrency === 'KES'
+                        ? `KES ${s.priceKes.toLocaleString('en-KE')}`
+                        : `$${s.priceUsd}`}{' '}
+                      / {formatBillingCycleLabel(s.billingCycle)})
                     </option>
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Billing Cadence
-                </label>
-                <select
-                  value={billingCycle}
-                  onChange={(e) => setBillingCycle(e.target.value as BillingCycle)}
-                  className={inputClass}
-                >
-                  <option value="monthly">Monthly</option>
-                  <option value="per_task">Per Task</option>
-                  <option value="per_hour">Per Hour</option>
-                </select>
-              </div>
+            )}
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Billing Currency
+              </label>
+              <select
+                value={billingCurrency}
+                onChange={(e) => setBillingCurrency(e.target.value as CurrencyCode)}
+                className={inputClass}
+              >
+                <option value="KES">KES (M-Pesa)</option>
+                <option value="USD">USD (Card / Bank Transfer)</option>
+              </select>
             </div>
-          )}
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Billing Cadence
+              </label>
+              <select
+                value={billingCycle}
+                onChange={(e) => setBillingCycle(e.target.value as BillingCycle)}
+                className={inputClass}
+              >
+                <option value="monthly">Monthly</option>
+                <option value="per_task">Per Task</option>
+                <option value="per_hour">Per Hour</option>
+              </select>
+            </div>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>

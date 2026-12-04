@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import dotenv from 'dotenv';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
+import http from 'http';
 import nodemailer from 'nodemailer';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -11,24 +12,35 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 interface FirebasePublicConfig {
   projectId?: string;
+  authDomain?: string;
 }
 
-function loadFirebaseProjectId(): string {
+function loadFirebasePublicConfig(): { projectId: string; authDomain: string } {
+  const envProjectId = process.env.FIREBASE_PROJECT_ID?.trim() || '';
+  const envAuthDomain = process.env.FIREBASE_AUTH_DOMAIN?.trim() || '';
   try {
     const configPath = path.resolve(__dirname, 'firebase-applet-config.json');
     const raw = fs.readFileSync(configPath, 'utf8');
     const parsed = JSON.parse(raw) as FirebasePublicConfig;
-    return typeof parsed.projectId === 'string' ? parsed.projectId.trim() : '';
+    return {
+      projectId:
+        envProjectId ||
+        (typeof parsed.projectId === 'string' ? parsed.projectId.trim() : ''),
+      authDomain:
+        envAuthDomain ||
+        (typeof parsed.authDomain === 'string' ? parsed.authDomain.trim() : ''),
+    };
   } catch {
-    return '';
+    return { projectId: envProjectId, authDomain: envAuthDomain };
   }
 }
 
-const FIREBASE_PROJECT_ID = loadFirebaseProjectId();
+const { projectId: FIREBASE_PROJECT_ID, authDomain: FIREBASE_AUTH_DOMAIN } =
+  loadFirebasePublicConfig();
 
 interface VerifiedAuthUser {
   uid: string;
@@ -241,6 +253,7 @@ function isShopifyConfigured(): boolean {
 
 async function startServer() {
   const app = express();
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '256kb' }));
 
   app.get('/api/health', (_req, res) => {
@@ -601,27 +614,95 @@ async function startServer() {
     }
   });
 
-  if (process.env.NODE_ENV !== 'production') {
+  // Reverse-proxy Firebase Auth helper routes (/__/auth/* and /__/firebase/*) so
+  // first-party redirect auth works on custom domains without third-party cookie issues.
+  app.use(['/__/auth', '/__/firebase'], async (req, res) => {
+    if (!FIREBASE_AUTH_DOMAIN || !/^[a-z0-9.-]+$/i.test(FIREBASE_AUTH_DOMAIN)) {
+      res.status(404).send('Firebase auth domain not configured.');
+      return;
+    }
+
+    const targetUrl = new URL(req.originalUrl, `https://${FIREBASE_AUTH_DOMAIN}`);
+    const forwardHeaders: Record<string, string> = {};
+    for (const headerName of ['accept', 'accept-language', 'content-type', 'cookie', 'user-agent']) {
+      const val = req.headers[headerName];
+      if (typeof val === 'string' && val) {
+        forwardHeaders[headerName] = val;
+      }
+    }
+    forwardHeaders['x-forwarded-host'] = String(req.headers.host || '');
+
+    try {
+      const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
+      const upstream = await fetch(targetUrl.toString(), {
+        method: req.method,
+        headers: forwardHeaders,
+        body: hasBody && req.body ? JSON.stringify(req.body) : undefined,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(15000),
+      });
+
+      res.status(upstream.status);
+      upstream.headers.forEach((value, key) => {
+        const lower = key.toLowerCase();
+        if (
+          lower === 'content-encoding' ||
+          lower === 'transfer-encoding' ||
+          lower === 'content-length'
+        ) {
+          return;
+        }
+        res.setHeader(key, value);
+      });
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      res.send(buf);
+    } catch {
+      res.status(502).send('Unable to reach Firebase authentication handler.');
+    }
+  });
+
+  app.use((req, res, next) => {
+    if (!req.path.startsWith('/api/')) {
+      res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    }
+    next();
+  });
+
+  const httpServer = http.createServer(app);
+  const distDir = path.resolve(__dirname, 'dist');
+  const hasBuiltDist = fs.existsSync(path.join(distDir, 'index.html'));
+  const isProduction =
+    process.env.NODE_ENV === 'production' ||
+    process.env.RENDER === 'true' ||
+    (process.env.npm_lifecycle_event === 'start' && hasBuiltDist);
+
+  if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        ws: { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
+    app.get('*', (req, res) => {
+      if (req.path.startsWith('/api/')) {
+        res.status(404).json({ error: 'API route not found.' });
+        return;
+      }
       const indexFile = path.join(distDir, 'index.html');
       if (fs.existsSync(indexFile)) {
         res.sendFile(indexFile);
       } else {
-        res.status(404).send('Build output not found.');
+        res.status(404).send('Build output not found. Run "npm run build" first.');
       }
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Deskline server listening on http://0.0.0.0:${PORT}`);
   });
 }

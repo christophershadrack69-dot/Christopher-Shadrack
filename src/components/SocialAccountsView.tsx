@@ -19,7 +19,7 @@ import {
   type SocialAccount,
   type SocialAccountStatus,
 } from '../types';
-import { isValidHttpUrl } from './MetricoolView';
+import { isValidHttpUrl } from '../lib/urls';
 
 export const PRESET_SOCIAL_PLATFORMS = [
   'Instagram',

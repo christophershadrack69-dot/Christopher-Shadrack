@@ -26,12 +26,15 @@ import {
   CalendarRange,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   ClipboardList,
   Clock,
   Copy,
   CreditCard,
   Edit3,
   Eye,
+  FileSpreadsheet,
   FileText,
   Inbox,
   KeyRound,
@@ -60,55 +63,21 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  AppointmentModal,
-  AppointmentsView,
-} from './components/AppointmentsView';
-import { AutomationSettingsView } from './components/AutomationSettingsView';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { AccessChecklistSavePayload } from './components/AccessChecklistView';
 import { Avatar } from './components/Avatar';
-import {
-  CalendarConfirmModal,
-  type PendingCalendarAction,
-} from './components/CalendarConfirmModal';
-import { CalendarView } from './components/CalendarView';
-import { ClientBackupsView } from './components/ClientBackupsView';
-import { ClientMessagesView } from './components/ClientMessagesView';
-import { ClientPortalView } from './components/ClientPortalView';
-import {
-  DocsConfirmModal,
-  type PendingDocsAction,
-} from './components/DocsConfirmModal';
-import { EcommerceStoresView } from './components/EcommerceStoresView';
-import {
-  EditClientModal,
-  type EditClientFormData,
-} from './components/EditClientModal';
-import {
-  GmailConfirmModal,
-  type PendingGmailAction,
-} from './components/GmailConfirmModal';
-import { GmailInboxView } from './components/GmailInboxView';
-import { GoogleDocsView } from './components/GoogleDocsView';
+import type { PendingCalendarAction } from './components/CalendarConfirmModal';
+import type { PendingDocsAction } from './components/DocsConfirmModal';
+import type { EditClientFormData } from './components/EditClientModal';
+import type { PendingGmailAction } from './components/GmailConfirmModal';
 import { GoogleSignInButton } from './components/GoogleSignInButton';
-import {
-  BusinessModal,
-  DeliverWorkModal,
-  MilestoneModal,
-  NeedModal,
-  NotificationPreviewModal,
-  TaskModal,
-} from './components/Modals';
-import {
-  MyContactModal,
-  type MyContactFormData,
-} from './components/MyContactModal';
-import { PaymentsView } from './components/PaymentsView';
-import {
-  QuickAddTaskModal,
-  type QuickAddTaskFormData,
-} from './components/QuickAddTaskModal';
-import { ServicesView } from './components/ServicesView';
+import { InstallDesklinePrompt } from './components/InstallDesklinePrompt';
+import { LoadingFallback } from './components/LoadingFallback';
+import type { MyContactFormData } from './components/MyContactModal';
+import { OfflineFallbackView } from './components/OfflineFallbackView';
+import type { QuickAddTaskFormData } from './components/QuickAddTaskModal';
+import type { PendingSheetsAction } from './components/SheetsConfirmModal';
+import type { SocialAccountFormPayload } from './components/SocialAccountsView';
 import {
   BusinessStatusText,
   DeliveryChannelText,
@@ -116,23 +85,132 @@ import {
   PriorityText,
   TaskStatusLabel,
 } from './components/StatusViews';
-import { SuperAdminView } from './components/SuperAdminView';
-import { TaskStatusChart } from './components/TaskStatusChart';
 import {
   type ActiveTaskTimer,
   formatElapsedClock,
   TaskTimerButton,
 } from './components/TaskTimerButton';
 import { ThemeToggleButton } from './components/ThemeToggleButton';
-import { TimelineMilestones } from './components/TimelineMilestones';
-import { VaAssistantsHubView } from './components/VaAssistantsHubView';
-import { WeeklyProductivityChart } from './components/WeeklyProductivityChart';
-import { isValidHttpUrl, MetricoolView } from './components/MetricoolView';
-import {
-  SocialAccountsView,
-  type SocialAccountFormPayload,
-} from './components/SocialAccountsView';
-import { WhatsAppView } from './components/WhatsAppView';
+import { isValidHttpUrl } from './lib/urls';
+
+const PublicLandingView = lazy(() =>
+  import('./components/PublicLandingView').then((m) => ({ default: m.PublicLandingView }))
+);
+const PublicLegalView = lazy(() =>
+  import('./components/PublicLegalView').then((m) => ({ default: m.PublicLegalView }))
+);
+const ClientPortalView = lazy(() =>
+  import('./components/ClientPortalView').then((m) => ({ default: m.ClientPortalView }))
+);
+const TaskStatusChart = lazy(() =>
+  import('./components/TaskStatusChart').then((m) => ({ default: m.TaskStatusChart }))
+);
+const WeeklyProductivityChart = lazy(() =>
+  import('./components/WeeklyProductivityChart').then((m) => ({
+    default: m.WeeklyProductivityChart,
+  }))
+);
+const TimelineMilestones = lazy(() =>
+  import('./components/TimelineMilestones').then((m) => ({ default: m.TimelineMilestones }))
+);
+const AccessChecklistView = lazy(() =>
+  import('./components/AccessChecklistView').then((m) => ({ default: m.AccessChecklistView }))
+);
+const AppointmentsView = lazy(() =>
+  import('./components/AppointmentsView').then((m) => ({ default: m.AppointmentsView }))
+);
+const AutomationSettingsView = lazy(() =>
+  import('./components/AutomationSettingsView').then((m) => ({
+    default: m.AutomationSettingsView,
+  }))
+);
+const CalendarView = lazy(() =>
+  import('./components/CalendarView').then((m) => ({ default: m.CalendarView }))
+);
+const ClientBackupsView = lazy(() =>
+  import('./components/ClientBackupsView').then((m) => ({ default: m.ClientBackupsView }))
+);
+const ClientMessagesView = lazy(() =>
+  import('./components/ClientMessagesView').then((m) => ({ default: m.ClientMessagesView }))
+);
+const EcommerceStoresView = lazy(() =>
+  import('./components/EcommerceStoresView').then((m) => ({ default: m.EcommerceStoresView }))
+);
+const GmailInboxView = lazy(() =>
+  import('./components/GmailInboxView').then((m) => ({ default: m.GmailInboxView }))
+);
+const GoogleDocsView = lazy(() =>
+  import('./components/GoogleDocsView').then((m) => ({ default: m.GoogleDocsView }))
+);
+const GoogleSheetsView = lazy(() =>
+  import('./components/GoogleSheetsView').then((m) => ({ default: m.GoogleSheetsView }))
+);
+const MetricoolView = lazy(() =>
+  import('./components/MetricoolView').then((m) => ({ default: m.MetricoolView }))
+);
+const PaymentsView = lazy(() =>
+  import('./components/PaymentsView').then((m) => ({ default: m.PaymentsView }))
+);
+const ServicesView = lazy(() =>
+  import('./components/ServicesView').then((m) => ({ default: m.ServicesView }))
+);
+const SocialAccountsView = lazy(() =>
+  import('./components/SocialAccountsView').then((m) => ({ default: m.SocialAccountsView }))
+);
+const SuperAdminView = lazy(() =>
+  import('./components/SuperAdminView').then((m) => ({ default: m.SuperAdminView }))
+);
+const VaAssistantsHubView = lazy(() =>
+  import('./components/VaAssistantsHubView').then((m) => ({ default: m.VaAssistantsHubView }))
+);
+const WhatsAppView = lazy(() =>
+  import('./components/WhatsAppView').then((m) => ({ default: m.WhatsAppView }))
+);
+
+const AppointmentModal = lazy(() =>
+  import('./components/AppointmentsView').then((m) => ({ default: m.AppointmentModal }))
+);
+const BusinessModal = lazy(() =>
+  import('./components/Modals').then((m) => ({ default: m.BusinessModal }))
+);
+const TaskModal = lazy(() =>
+  import('./components/Modals').then((m) => ({ default: m.TaskModal }))
+);
+const MilestoneModal = lazy(() =>
+  import('./components/Modals').then((m) => ({ default: m.MilestoneModal }))
+);
+const NeedModal = lazy(() =>
+  import('./components/Modals').then((m) => ({ default: m.NeedModal }))
+);
+const NotificationPreviewModal = lazy(() =>
+  import('./components/Modals').then((m) => ({ default: m.NotificationPreviewModal }))
+);
+const DeliverWorkModal = lazy(() =>
+  import('./components/Modals').then((m) => ({ default: m.DeliverWorkModal }))
+);
+const CalendarConfirmModal = lazy(() =>
+  import('./components/CalendarConfirmModal').then((m) => ({
+    default: m.CalendarConfirmModal,
+  }))
+);
+const DocsConfirmModal = lazy(() =>
+  import('./components/DocsConfirmModal').then((m) => ({ default: m.DocsConfirmModal }))
+);
+const EditClientModal = lazy(() =>
+  import('./components/EditClientModal').then((m) => ({ default: m.EditClientModal }))
+);
+const GmailConfirmModal = lazy(() =>
+  import('./components/GmailConfirmModal').then((m) => ({ default: m.GmailConfirmModal }))
+);
+const MyContactModal = lazy(() =>
+  import('./components/MyContactModal').then((m) => ({ default: m.MyContactModal }))
+);
+const QuickAddTaskModal = lazy(() =>
+  import('./components/QuickAddTaskModal').then((m) => ({ default: m.QuickAddTaskModal }))
+);
+const SheetsConfirmModal = lazy(() =>
+  import('./components/SheetsConfirmModal').then((m) => ({ default: m.SheetsConfirmModal }))
+);
 import {
   auth,
   clearCachedAccessToken,
@@ -145,12 +223,14 @@ import {
   OperationType,
   reloadCurrentUser,
   resendClientVerificationEmail,
+  resolveGoogleRedirectResult,
   sendClientPasswordResetEmail,
   signInClientWithEmailPassword,
   signInWithGoogleBasic,
   signUpClientWithEmailPassword,
   subscribeAuthState,
 } from './lib/firebase';
+import { useOnlineStatus } from './lib/usePWAInstall';
 import { buildWhatsappUrl, isValidWhatsappPhone } from './lib/whatsapp';
 import {
   createGmailDraft,
@@ -171,6 +251,11 @@ import {
   type GoogleDocDetail,
 } from './lib/docs';
 import {
+  createGoogleSheet,
+  GoogleSheetsAuthExpiredError,
+  type GoogleSheetDetail,
+} from './lib/sheets';
+import {
   isNotifiableStatus,
   shouldTriggerAutomatedNotification,
   triggerTaskStatusNotification,
@@ -178,17 +263,22 @@ import {
 import { formatLocalIsoDate } from './lib/productivity';
 import {
   DEFAULT_SERVICE_PACKAGES,
-  seedDefaultServicePackages,
+  FIXED_SERVICE_PACKAGE_IDS,
+  syncDefaultServicePackages,
 } from './lib/seedData';
 import {
   BLUEPRINT_LIMITS,
+  VA_SPECIALTIES,
   clampNumber,
   formatBillingCycleLabel,
   formatCurrencyAmount,
   formatTaskStatusLabel,
   isBootstrappedSuperAdminEmail,
+  isCurrentVaType,
   normalizeEmail,
+  normalizeVaType,
   sanitizeText,
+  type AccessChecklistItem,
   type AdminRoleRecord,
   type AdminRoleType,
   type Appointment,
@@ -197,6 +287,7 @@ import {
   type BillingCycle,
   type Business,
   type BusinessStatus,
+  type BusinessWorkspaceTab,
   type ClientBackup,
   type ClientBackupCounts,
   type ClientBackupReason,
@@ -234,6 +325,63 @@ import {
   type VaWorkStatus,
   type WorkspaceMode,
 } from './types';
+
+type SidebarSectionKey =
+  | 'home'
+  | 'work'
+  | 'clients'
+  | 'va_departments'
+  | 'money'
+  | 'connected_apps'
+  | 'settings';
+
+const SIDEBAR_SECTIONS_STORAGE_KEY = 'deskline_sidebar_sections_v1';
+
+const DEFAULT_SIDEBAR_SECTIONS: Record<SidebarSectionKey, boolean> = {
+  home: true,
+  work: true,
+  clients: true,
+  va_departments: true,
+  money: false,
+  connected_apps: false,
+  settings: false,
+};
+
+function getSidebarSectionForNav(section: NavSection): SidebarSectionKey {
+  switch (section) {
+    case 'overview':
+      return 'home';
+    case 'tasks':
+    case 'milestones':
+    case 'needs':
+    case 'calendar':
+    case 'appointments':
+      return 'work';
+    case 'messages':
+    case 'whatsapp':
+    case 'business':
+      return 'clients';
+    case 'va_assistants':
+    case 'social':
+    case 'metricool':
+    case 'ecommerce':
+      return 'va_departments';
+    case 'services':
+    case 'payments':
+      return 'money';
+    case 'docs':
+    case 'sheets':
+    case 'gmail':
+      return 'connected_apps';
+    case 'notifications':
+    case 'automation':
+    case 'backups':
+    case 'super_admin':
+      return 'settings';
+    default:
+      return 'home';
+  }
+}
 
 function mergeById<T extends { id: string }>(a: T[], b: T[]): T[] {
   const map = new Map<string, T>();
@@ -349,6 +497,8 @@ export default function App() {
   const [clientVaWorkItems, setClientVaWorkItems] = useState<VaWorkItem[]>([]);
   const [ownerEcommerceStores, setOwnerEcommerceStores] = useState<EcommerceStore[]>([]);
   const [clientEcommerceStores, setClientEcommerceStores] = useState<EcommerceStore[]>([]);
+  const [ownerAccessChecklist, setOwnerAccessChecklist] = useState<AccessChecklistItem[]>([]);
+  const [clientAccessChecklist, setClientAccessChecklist] = useState<AccessChecklistItem[]>([]);
   const [automationSettings, setAutomationSettings] =
     useState<AutomationRuleSettings | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
@@ -378,25 +528,65 @@ export default function App() {
       ? new URLSearchParams(window.location.search).get('invite')
       : null
   );
+  const isOnline = useOnlineStatus();
   const [invitePromptHandled, setInvitePromptHandled] = useState(false);
+
+  const [publicPage, setPublicPage] = useState<'landing' | 'signin' | 'privacy' | 'terms'>(
+    () => {
+      if (typeof window === 'undefined') return 'landing';
+      const path = window.location.pathname.toLowerCase();
+      if (path === '/privacy') return 'privacy';
+      if (path === '/terms') return 'terms';
+      if (path === '/signin' || path === '/login') return 'signin';
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('portal') || params.get('invite')) return 'signin';
+      return 'landing';
+    }
+  );
+
+  const navigatePublicPage = useCallback(
+    (nextPage: 'landing' | 'signin' | 'privacy' | 'terms') => {
+      setPublicPage(nextPage);
+      if (typeof window !== 'undefined') {
+        const targetPath =
+          nextPage === 'privacy'
+            ? '/privacy'
+            : nextPage === 'terms'
+              ? '/terms'
+              : nextPage === 'signin'
+                ? '/signin'
+                : '/';
+        const search = nextPage === 'signin' ? window.location.search : '';
+        if (window.location.pathname !== targetPath) {
+          window.history.pushState({}, '', `${targetPath}${search}`);
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    const onPopState = () => {
+      const path = window.location.pathname.toLowerCase();
+      if (path === '/privacy') {
+        setPublicPage('privacy');
+      } else if (path === '/terms') {
+        setPublicPage('terms');
+      } else if (path === '/signin' || path === '/login') {
+        setPublicPage('signin');
+      } else {
+        setPublicPage('landing');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   // Navigation & UI state
   const [navSection, setNavSection] = useState<NavSection>('overview');
   const [selectedBusinessId, setSelectedBusinessId] = useState<string | null>(null);
-  const [businessTab, setBusinessTab] = useState<
-    | 'tasks'
-    | 'timeline'
-    | 'calendar'
-    | 'needs'
-    | 'appointments'
-    | 'payments'
-    | 'messages'
-    | 'social'
-    | 'ecommerce'
-    | 'docs'
-    | 'gmail'
-    | 'updates'
-  >('tasks');
+  const [businessTab, setBusinessTab] = useState<BusinessWorkspaceTab>('tasks');
   const [taskViewStyle, setTaskViewStyle] = useState<'list' | 'board'>('list');
   const [statusFilter, setStatusFilter] = useState<'All' | TaskStatus>('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -404,6 +594,60 @@ export default function App() {
   const [previewBusinessId, setPreviewBusinessId] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [selectedVaDepartment, setSelectedVaDepartment] = useState<'all' | VaType>('all');
+  const [openSidebarGroups, setOpenSidebarGroups] = useState<
+    Record<SidebarSectionKey, boolean>
+  >(() => {
+    const initial = { ...DEFAULT_SIDEBAR_SECTIONS };
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = window.localStorage.getItem(SIDEBAR_SECTIONS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<Record<SidebarSectionKey, boolean>>;
+          for (const key of Object.keys(DEFAULT_SIDEBAR_SECTIONS) as SidebarSectionKey[]) {
+            if (typeof parsed[key] === 'boolean') {
+              initial[key] = parsed[key] as boolean;
+            }
+          }
+        }
+      } catch {
+        // Ignore storage read errors
+      }
+    }
+    initial[getSidebarSectionForNav('overview')] = true;
+    return initial;
+  });
+
+  const toggleSidebarGroup = useCallback((key: SidebarSectionKey) => {
+    setOpenSidebarGroups((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(SIDEBAR_SECTIONS_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // Ignore storage write errors
+        }
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const activeGroup = getSidebarSectionForNav(navSection);
+    setOpenSidebarGroups((prev) => {
+      if (prev[activeGroup]) return prev;
+      const next = { ...prev, [activeGroup]: true };
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(SIDEBAR_SECTIONS_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // Ignore storage write errors
+        }
+      }
+      return next;
+    });
+  }, [navSection]);
+
   const [clientSearch, setClientSearch] = useState('');
   const [chartBizId, setChartBizId] = useState<'all' | string>('all');
 
@@ -451,6 +695,9 @@ export default function App() {
   const [pendingDocsAction, setPendingDocsAction] =
     useState<PendingDocsAction | null>(null);
   const [docsRefreshKey, setDocsRefreshKey] = useState(0);
+  const [pendingSheetsAction, setPendingSheetsAction] =
+    useState<PendingSheetsAction | null>(null);
+  const [sheetsRefreshKey, setSheetsRefreshKey] = useState(0);
   const [calendarQuickApptDate, setCalendarQuickApptDate] = useState<string | null>(
     null
   );
@@ -539,8 +786,18 @@ export default function App() {
     }
   }, []);
 
-  // Auth listener & user profile sync
+  // Auth listener & user profile sync (including standalone PWA redirect sign-in completion)
   useEffect(() => {
+    void resolveGoogleRedirectResult().then((redirectOutcome) => {
+      if (redirectOutcome.error) {
+        setAuthError(getFriendlyAuthErrorMessage(redirectOutcome.error));
+      } else if (redirectOutcome.accessToken) {
+        setGmailToken(redirectOutcome.accessToken);
+        setGrantedServices(redirectOutcome.grantedServices);
+        setGoogleTokenExpired(false);
+      }
+    });
+
     const unsub = subscribeAuthState(async (nextUser, nextToken) => {
       setUser(nextUser);
       setEmailVerifiedState(Boolean(nextUser?.emailVerified));
@@ -599,6 +856,12 @@ export default function App() {
   // Real-time Firestore listeners (only active when signed in and email verified)
   useEffect(() => {
     if (!authReady || !user || !user.email || !emailVerifiedState) {
+      setOwnerBusinesses([]);
+      setClientBusinesses([]);
+      setOwnerServices([]);
+      setActiveServices([]);
+      setPlatformUsers([]);
+      setPlatformAdmins([]);
       setDataLoading(false);
       return;
     }
@@ -765,6 +1028,19 @@ export default function App() {
     unsubs.push(
       onSnapshot(
         isSuperAdmin
+          ? collection(db, 'accessChecklistItems')
+          : query(collection(db, 'accessChecklistItems'), where('ownerId', '==', uid)),
+        (snap) =>
+          setOwnerAccessChecklist(
+            snap.docs.map((d) => d.data() as AccessChecklistItem)
+          ),
+        (err) =>
+          handleFirestoreError(err, OperationType.LIST, 'accessChecklistItems')
+      )
+    );
+    unsubs.push(
+      onSnapshot(
+        isSuperAdmin
           ? collection(db, 'clientBackups')
           : query(collection(db, 'clientBackups'), where('ownerId', '==', uid)),
         (snap) => {
@@ -889,6 +1165,20 @@ export default function App() {
           (err) => handleFirestoreError(err, OperationType.LIST, 'ecommerceStores')
         )
       );
+      unsubs.push(
+        onSnapshot(
+          query(
+            collection(db, 'accessChecklistItems'),
+            where('clientEmail', '==', email)
+          ),
+          (snap) =>
+            setClientAccessChecklist(
+              snap.docs.map((d) => d.data() as AccessChecklistItem)
+            ),
+          (err) =>
+            handleFirestoreError(err, OperationType.LIST, 'accessChecklistItems')
+        )
+      );
     } else {
       setClientBusinesses([]);
       setClientTasks([]);
@@ -902,6 +1192,7 @@ export default function App() {
       setClientTimeEntries([]);
       setClientVaWorkItems([]);
       setClientEcommerceStores([]);
+      setClientAccessChecklist([]);
     }
 
     return () => {
@@ -952,6 +1243,49 @@ export default function App() {
       ),
     [ownerServices, activeServices]
   );
+
+  const userEmailByUid = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const u of platformUsers) {
+      if (u.uid && u.email) map[u.uid] = u.email;
+    }
+    for (const a of platformAdmins) {
+      if (a.uid && a.email && !map[a.uid]) map[a.uid] = a.email;
+    }
+    if (user?.uid && user?.email && !map[user.uid]) {
+      map[user.uid] = user.email;
+    }
+    return map;
+  }, [platformUsers, platformAdmins, user?.uid, user?.email]);
+
+  const adminOwnerIds = useMemo(() => {
+    const ids = new Set<string>();
+    const envAdminOwnerId = (
+      import.meta.env.VITE_ADMIN_OWNER_ID as string | undefined
+    )?.trim();
+    if (envAdminOwnerId) ids.add(envAdminOwnerId);
+    if (isSuperAdmin && user?.uid) ids.add(user.uid);
+    for (const admin of platformAdmins) {
+      if (admin.isActive && admin.uid) ids.add(admin.uid);
+    }
+    for (const profile of platformUsers) {
+      if (profile.uid && isBootstrappedSuperAdminEmail(profile.email)) {
+        ids.add(profile.uid);
+      }
+    }
+    const fixedIds = new Set<string>(Object.values(FIXED_SERVICE_PACKAGE_IDS));
+    for (const svc of services) {
+      if (fixedIds.has(svc.id) && svc.ownerId) {
+        ids.add(svc.ownerId);
+      }
+    }
+    return ids;
+  }, [isSuperAdmin, user?.uid, platformAdmins, platformUsers, services]);
+
+  const adminOwnedServices = useMemo(() => {
+    if (adminOwnerIds.size === 0) return [];
+    return services.filter((s) => adminOwnerIds.has(s.ownerId));
+  }, [services, adminOwnerIds]);
   const appointments = useMemo(
     () =>
       mergeById(ownerAppointments, clientAppointments).sort((a, b) =>
@@ -998,9 +1332,14 @@ export default function App() {
   );
   const vaWorkItems = useMemo(
     () =>
-      mergeById(ownerVaWorkItems, clientVaWorkItems).sort(
-        (a, b) => getTimestampMillis(b.updatedAt) - getTimestampMillis(a.updatedAt)
-      ),
+      mergeById(ownerVaWorkItems, clientVaWorkItems)
+        .map((item) => ({
+          ...item,
+          vaType: normalizeVaType(item.vaType),
+        }))
+        .sort(
+          (a, b) => getTimestampMillis(b.updatedAt) - getTimestampMillis(a.updatedAt)
+        ),
     [ownerVaWorkItems, clientVaWorkItems]
   );
   const ecommerceStores = useMemo(
@@ -1012,6 +1351,15 @@ export default function App() {
       ),
     [ownerEcommerceStores, clientEcommerceStores]
   );
+  const accessChecklistItems = useMemo(
+    () =>
+      mergeById(ownerAccessChecklist, clientAccessChecklist).sort(
+        (a, b) =>
+          a.businessName.localeCompare(b.businessName) ||
+          a.label.localeCompare(b.label)
+      ),
+    [ownerAccessChecklist, clientAccessChecklist]
+  );
 
   // Per-service scoped Workspace tokens (Fix 1)
   const gmailServiceToken =
@@ -1020,6 +1368,8 @@ export default function App() {
     gmailToken && grantedServices.includes('calendar') ? gmailToken : null;
   const docsServiceToken =
     gmailToken && grantedServices.includes('docs') ? gmailToken : null;
+  const sheetsServiceToken =
+    gmailToken && grantedServices.includes('sheets') ? gmailToken : null;
 
   // Detect ?portal=<businessId> share link, ?invite=<vaUid> signup link, or client-only signed-in user
   useEffect(() => {
@@ -1069,6 +1419,80 @@ export default function App() {
     isSuperAdmin,
   ]);
 
+  const migratedVaItemIdsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!user || !(user.emailVerified || emailVerifiedState) || dataLoading) return;
+    const legacyItems = ownerVaWorkItems.filter(
+      (item) =>
+        !isCurrentVaType(item.vaType) && !migratedVaItemIdsRef.current.has(item.id)
+    );
+    if (legacyItems.length === 0) return;
+
+    for (const item of legacyItems) {
+      migratedVaItemIdsRef.current.add(item.id);
+    }
+
+    (async () => {
+      try {
+        for (let i = 0; i < legacyItems.length; i += 450) {
+          const batch = writeBatch(db);
+          for (const item of legacyItems.slice(i, i + 450)) {
+            batch.update(doc(db, 'vaWorkItems', item.id), {
+              vaType: normalizeVaType(item.vaType),
+              updatedAt: serverTimestamp(),
+            });
+          }
+          await batch.commit();
+        }
+      } catch (err) {
+        console.error('Failed to migrate legacy VA work item types:', err);
+      }
+    })();
+  }, [user, emailVerifiedState, dataLoading, ownerVaWorkItems]);
+
+  const servicesSyncAttemptedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (
+      !user ||
+      !(user.emailVerified || emailVerifiedState) ||
+      dataLoading ||
+      !isSuperAdmin
+    ) {
+      return;
+    }
+
+    const storageKey = `deskline_services_v3_synced:${user.uid}`;
+    if (servicesSyncAttemptedRef.current.has(user.uid)) return;
+    try {
+      if (localStorage.getItem(storageKey) === '1') {
+        servicesSyncAttemptedRef.current.add(user.uid);
+        return;
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+
+    servicesSyncAttemptedRef.current.add(user.uid);
+    (async () => {
+      try {
+        await syncDefaultServicePackages(user.uid, ownerServices);
+        try {
+          localStorage.setItem(storageKey, '1');
+        } catch {
+          // Ignore storage access errors
+        }
+      } catch (err) {
+        console.error('Failed to sync default service packages:', err);
+      }
+    })();
+  }, [
+    user,
+    emailVerifiedState,
+    dataLoading,
+    isSuperAdmin,
+    ownerServices,
+  ]);
+
   const activeBusiness = useMemo(
     () => businesses.find((b) => b.id === selectedBusinessId) ?? null,
     [businesses, selectedBusinessId]
@@ -1087,12 +1511,48 @@ export default function App() {
   );
 
   const registrationServices = useMemo(() => {
-    const active = services.filter((s) => s.isActive);
-    if (inviteOwnerId) {
-      return active.filter((s) => s.ownerId === inviteOwnerId);
+    const active = adminOwnedServices.filter((s) => s.isActive);
+    const pool =
+      inviteOwnerId && adminOwnerIds.has(inviteOwnerId)
+        ? active.filter((s) => s.ownerId === inviteOwnerId)
+        : active;
+
+    const standardByTier = new Map<string, ServicePackage>();
+    const customPackages: ServicePackage[] = [];
+
+    for (const svc of pool) {
+      if (svc.tier === 'Basic' || svc.tier === 'Standard' || svc.tier === 'Premium') {
+        const fixedId = FIXED_SERVICE_PACKAGE_IDS[svc.tier];
+        const existing = standardByTier.get(svc.tier);
+        if (!existing) {
+          standardByTier.set(svc.tier, svc);
+          continue;
+        }
+        const svcFixed = svc.id === fixedId ? 1 : 0;
+        const existingFixed = existing.id === fixedId ? 1 : 0;
+        if (
+          svcFixed > existingFixed ||
+          (svcFixed === existingFixed &&
+            Math.max(
+              getTimestampMillis(svc.updatedAt),
+              getTimestampMillis(svc.createdAt)
+            ) >
+              Math.max(
+                getTimestampMillis(existing.updatedAt),
+                getTimestampMillis(existing.createdAt)
+              ))
+        ) {
+          standardByTier.set(svc.tier, svc);
+        }
+      } else {
+        customPackages.push(svc);
+      }
     }
-    return active;
-  }, [services, inviteOwnerId]);
+
+    return [...standardByTier.values(), ...customPackages].sort(
+      (a, b) => a.priceUsd - b.priceUsd
+    );
+  }, [adminOwnedServices, inviteOwnerId, adminOwnerIds]);
 
   const nowDate = new Date();
   const todayStr = `${nowDate.getFullYear()}-${String(
@@ -1385,7 +1845,9 @@ export default function App() {
               ? 'Google Calendar'
               : service === 'docs'
                 ? 'Google Docs & Drive'
-                : 'Google Workspace';
+                : service === 'sheets'
+                  ? 'Google Sheets & Drive'
+                  : 'Google Workspace';
         showToast(`${label} connected`);
       }
       return res.accessToken;
@@ -1506,11 +1968,21 @@ export default function App() {
     setGoogleTokenExpired(false);
     setWsReconnectDismissed(false);
     setEmailVerifiedState(false);
+    setOwnerServices([]);
+    setActiveServices([]);
+    setOwnerBusinesses([]);
+    setClientBusinesses([]);
+    setPlatformUsers([]);
+    setPlatformAdmins([]);
     setActiveTimer(null);
     setSelectedBusinessId(null);
     setPreviewBusinessId(null);
     setWorkspaceMode('va');
     setNavSection('overview');
+    setPublicPage('landing');
+    if (typeof window !== 'undefined' && window.location.pathname !== '/') {
+      window.history.replaceState({}, '', '/');
+    }
   };
 
   const handleStopTaskTimer = async (showFeedback = true) => {
@@ -1676,9 +2148,20 @@ export default function App() {
           description: finalAction.description,
           location: finalAction.location,
           attendeeEmail: finalAction.attendeeEmail,
+          createMeetLink: Boolean(finalAction.createGoogleMeet),
         });
+        if (finalAction.appointmentId && created.hangoutLink) {
+          await updateDoc(doc(db, 'appointments', finalAction.appointmentId), {
+            meetingLink: sanitizeText(created.hangoutLink, BLUEPRINT_LIMITS.urlMax),
+            updatedAt: serverTimestamp(),
+          });
+        }
         setCalendarRefreshKey((k) => k + 1);
-        showToast(`Added "${created.summary}" to Google Calendar`);
+        showToast(
+          created.hangoutLink
+            ? `Added "${created.summary}" to Google Calendar with Meet link`
+            : `Added "${created.summary}" to Google Calendar`
+        );
       } else if (
         finalAction.actionType === 'delete_event' &&
         finalAction.eventId
@@ -1744,6 +2227,44 @@ export default function App() {
       }
       showToast(
         err instanceof Error ? err.message : 'Google Docs action failed.'
+      );
+    }
+  };
+
+  const handleConfirmSheetsAction = async (
+    finalAction: PendingSheetsAction
+  ) => {
+    let token = sheetsServiceToken;
+    if (!token) {
+      token = await handleConnectGoogleWorkspace('sheets');
+    }
+    if (!token) {
+      showToast('Please connect Google Sheets & Drive to create spreadsheets.');
+      return;
+    }
+
+    try {
+      if (finalAction.actionType === 'create_sheet') {
+        const created = await createGoogleSheet(
+          token,
+          finalAction.title,
+          finalAction.tabTitle,
+          finalAction.headerColumns
+        );
+        setSheetsRefreshKey((k) => k + 1);
+        showToast(`Created Google Sheet "${created.title}"`);
+      }
+    } catch (err) {
+      if (err instanceof GoogleSheetsAuthExpiredError) {
+        clearCachedAccessToken('sheets');
+        setGrantedServices(getGrantedWorkspaceServices());
+        if (getGrantedWorkspaceServices().length === 0) {
+          setGmailToken(null);
+        }
+        setGoogleTokenExpired(true);
+      }
+      showToast(
+        err instanceof Error ? err.message : 'Google Sheets action failed.'
       );
     }
   };
@@ -1866,6 +2387,7 @@ export default function App() {
     selectedServiceId?: string;
     selectedServiceName?: string;
     billingCycle?: BillingCycle;
+    billingCurrency?: CurrencyCode;
   }) => {
     if (!user) return;
     const cleanEmail = normalizeEmail(data.clientEmail);
@@ -1929,6 +2451,8 @@ export default function App() {
             BLUEPRINT_LIMITS.nameMax
           ),
           billingCycle: data.billingCycle ?? 'monthly',
+          billingCurrency:
+            data.billingCurrency ?? editingBusiness.billingCurrency ?? 'KES',
           updatedAt: serverTimestamp(),
         });
 
@@ -2006,6 +2530,15 @@ export default function App() {
               ops.push({ col: 'ecommerceStores', id: store.id, fields: sharedIdentity });
             }
           }
+          for (const item of ownerAccessChecklist) {
+            if (item.businessId === editingBusiness.id) {
+              ops.push({
+                col: 'accessChecklistItems',
+                id: item.id,
+                fields: sharedIdentity,
+              });
+            }
+          }
 
           for (let i = 0; i < ops.length; i += 450) {
             const batch = writeBatch(db);
@@ -2053,6 +2586,7 @@ export default function App() {
             BLUEPRINT_LIMITS.nameMax
           ),
           billingCycle: data.billingCycle ?? 'monthly',
+          billingCurrency: data.billingCurrency ?? 'KES',
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -2129,6 +2663,8 @@ export default function App() {
             BLUEPRINT_LIMITS.nameMax
           ),
           billingCycle: data.billingCycle,
+          billingCurrency:
+            data.billingCurrency ?? targetBusiness.billingCurrency ?? 'KES',
           updatedAt: serverTimestamp(),
         });
       }
@@ -2205,6 +2741,15 @@ export default function App() {
         for (const store of ownerEcommerceStores) {
           if (store.businessId === targetBusiness.id) {
             ops.push({ col: 'ecommerceStores', id: store.id, fields: sharedIdentity });
+          }
+        }
+        for (const item of ownerAccessChecklist) {
+          if (item.businessId === targetBusiness.id) {
+            ops.push({
+              col: 'accessChecklistItems',
+              id: item.id,
+              fields: sharedIdentity,
+            });
           }
         }
 
@@ -2462,6 +3007,7 @@ export default function App() {
     'socialAccounts',
     'vaWorkItems',
     'ecommerceStores',
+    'accessChecklistItems',
   ];
 
   const createClientBackupSnapshot = async (
@@ -2489,6 +3035,7 @@ export default function App() {
       socialAccounts: 0,
       vaWorkItems: 0,
       ecommerceStores: 0,
+      accessChecklistItems: 0,
     };
     for (const item of childDocs) {
       counts[item.collectionName] = (counts[item.collectionName] ?? 0) + 1;
@@ -2598,6 +3145,18 @@ export default function App() {
         ) {
           delete rawBiz.billingCycle;
         }
+        if (
+          rawBiz.billingCurrency !== 'KES' &&
+          rawBiz.billingCurrency !== 'USD'
+        ) {
+          delete rawBiz.billingCurrency;
+        }
+        if (
+          rawBiz.billingCurrency !== 'KES' &&
+          rawBiz.billingCurrency !== 'USD'
+        ) {
+          delete rawBiz.billingCurrency;
+        }
         await setDoc(bizRef, {
           ...rawBiz,
           id: backup.businessId,
@@ -2654,6 +3213,7 @@ export default function App() {
         'socialAccounts',
         'vaWorkItems',
         'ecommerceStores',
+        'accessChecklistItems',
       ]);
       const phaseThreeCols = new Set<ClientChildCollectionName>([
         'notifications',
@@ -2693,6 +3253,9 @@ export default function App() {
             const cleaned = stripNulls(item.data);
             delete cleaned.createdAt;
             delete cleaned.updatedAt;
+            if (item.collectionName === 'vaWorkItems') {
+              cleaned.vaType = normalizeVaType(String(cleaned.vaType ?? ''));
+            }
             toWrite.push({
               ref: targetRef,
               payload: {
@@ -3062,6 +3625,87 @@ export default function App() {
     try {
       await deleteDoc(doc(db, 'ecommerceStores', store.id));
       showToast(`Removed storefront "${store.storeName}"`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, path);
+    }
+  };
+
+  const handleSaveAccessChecklistItem = async (
+    payload: AccessChecklistSavePayload
+  ) => {
+    if (!user) return;
+    const biz = businesses.find((b) => b.id === payload.businessId);
+    if (!biz) return;
+
+    const cleanLabel =
+      sanitizeText(payload.label, BLUEPRINT_LIMITS.accessLabelMax) ||
+      payload.channel;
+    const cleanMethod = sanitizeText(
+      payload.accessMethod,
+      BLUEPRINT_LIMITS.accessMethodMax
+    );
+    const cleanNotes = sanitizeText(
+      payload.notes,
+      BLUEPRINT_LIMITS.accessNotesMax
+    );
+    const cleanReceivedDate = sanitizeText(
+      payload.receivedDate,
+      BLUEPRINT_LIMITS.dateMax
+    );
+
+    if (payload.id) {
+      const path = `accessChecklistItems/${payload.id}`;
+      try {
+        await updateDoc(doc(db, 'accessChecklistItems', payload.id), {
+          channel: payload.channel,
+          label: cleanLabel,
+          status: payload.status,
+          accessMethod: cleanMethod,
+          notes: cleanNotes,
+          receivedDate: cleanReceivedDate,
+          clientEmail: normalizeEmail(biz.clientEmail),
+          businessName: sanitizeText(biz.name, BLUEPRINT_LIMITS.nameMax),
+          updatedAt: serverTimestamp(),
+        });
+        showToast(`${cleanLabel} access → ${payload.status}`);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, path);
+      }
+      return;
+    }
+
+    const id = `acc_${crypto.randomUUID().replace(/-/g, '')}`;
+    const path = `accessChecklistItems/${id}`;
+    try {
+      await setDoc(doc(db, 'accessChecklistItems', id), {
+        id,
+        businessId: biz.id,
+        businessName: sanitizeText(biz.name, BLUEPRINT_LIMITS.nameMax),
+        ownerId: biz.ownerId || user.uid,
+        clientEmail: normalizeEmail(biz.clientEmail),
+        channel: payload.channel,
+        label: cleanLabel,
+        status: payload.status,
+        accessMethod: cleanMethod,
+        notes: cleanNotes,
+        receivedDate: cleanReceivedDate,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      showToast(`${cleanLabel} access → ${payload.status}`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, path);
+    }
+  };
+
+  const handleDeleteAccessChecklistItem = async (
+    item: AccessChecklistItem
+  ) => {
+    if (!user) return;
+    const path = `accessChecklistItems/${item.id}`;
+    try {
+      await deleteDoc(doc(db, 'accessChecklistItems', item.id));
+      showToast(`Removed "${item.label}" from access checklist`);
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, path);
     }
@@ -3706,8 +4350,8 @@ export default function App() {
 
   const handleSeedDefaultServices = async () => {
     if (!user) return;
-    await seedDefaultServicePackages(user.uid);
-    showToast('Published Basic, Standard, and Premium service packages');
+    await syncDefaultServicePackages(user.uid, ownerServices);
+    showToast('Synced Basic, Standard, and Premium service packages');
   };
 
   const handleSaveService = async (
@@ -3721,6 +4365,7 @@ export default function App() {
       billingCycle: BillingCycle;
       includedHoursMonthly: number;
       isActive: boolean;
+      isPopular?: boolean;
     },
     editing?: ServicePackage | null
   ) => {
@@ -3735,6 +4380,7 @@ export default function App() {
       billingCycle: data.billingCycle,
       includedHoursMonthly: clampNumber(data.includedHoursMonthly, 0, 1000),
       isActive: data.isActive,
+      isPopular: Boolean(data.isPopular ?? data.tier === 'Standard'),
     };
 
     if (editing) {
@@ -3764,6 +4410,18 @@ export default function App() {
     }
   };
 
+  const handleArchiveService = async (svc: ServicePackage) => {
+    try {
+      await updateDoc(doc(db, 'services', svc.id), {
+        isActive: false,
+        updatedAt: serverTimestamp(),
+      });
+      showToast(`Archived ${svc.name} (${svc.tier}) package`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `services/${svc.id}`);
+    }
+  };
+
   const handleDeleteService = async (svc: ServicePackage) => {
     try {
       await deleteDoc(doc(db, 'services', svc.id));
@@ -3782,6 +4440,7 @@ export default function App() {
     durationMinutes: number;
     details: string;
     meetingLink: string;
+    createGoogleMeet?: boolean;
     status: AppointmentStatus;
   }) => {
     if (!user) return;
@@ -3789,6 +4448,56 @@ export default function App() {
     if (!biz) return;
     const id = `appt_${crypto.randomUUID().replace(/-/g, '')}`;
     const isOwner = isSuperAdmin || biz.ownerId === user.uid;
+
+    let finalMeetingLink = data.meetingLink;
+    let meetCreated = false;
+
+    if (isOwner && data.createGoogleMeet) {
+      let token = calendarServiceToken;
+      if (!token) {
+        token = await handleConnectGoogleWorkspace('calendar');
+      }
+      if (!token) {
+        const msg =
+          'Connect Google Calendar to generate a Google Meet link, or uncheck to enter a Zoom/custom link.';
+        showToast(msg);
+        throw new Error(msg);
+      }
+
+      try {
+        const createdEvent = await createGoogleCalendarEvent(token, {
+          summary: `${data.title} (${biz.name})`,
+          date: data.scheduledDate,
+          time: data.scheduledTime,
+          durationMinutes: data.durationMinutes,
+          description: data.details,
+          attendeeEmail: biz.clientEmail,
+          createMeetLink: true,
+        });
+        if (!createdEvent.hangoutLink) {
+          throw new Error(
+            'Google Calendar created the event, but did not return a Google Meet link.'
+          );
+        }
+        finalMeetingLink = createdEvent.hangoutLink;
+        meetCreated = true;
+        setCalendarRefreshKey((k) => k + 1);
+      } catch (err) {
+        if (err instanceof GoogleCalendarAuthExpiredError) {
+          clearCachedAccessToken('calendar');
+          const remaining = getGrantedWorkspaceServices();
+          setGrantedServices(remaining);
+          if (remaining.length === 0) setGmailToken(null);
+          setGoogleTokenExpired(true);
+        }
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Unable to create Google Calendar event & Meet link.';
+        showToast(message);
+        throw err instanceof Error ? err : new Error(message);
+      }
+    }
 
     try {
       await setDoc(doc(db, 'appointments', id), {
@@ -3804,14 +4513,18 @@ export default function App() {
         scheduledTime: sanitizeText(data.scheduledTime, BLUEPRINT_LIMITS.timeMax),
         durationMinutes: clampNumber(data.durationMinutes, 15, 240),
         details: sanitizeText(data.details, BLUEPRINT_LIMITS.milestoneDescMax),
-        meetingLink: sanitizeText(data.meetingLink, BLUEPRINT_LIMITS.urlMax),
+        meetingLink: sanitizeText(finalMeetingLink, BLUEPRINT_LIMITS.urlMax),
         status: isOwner ? data.status : 'Requested',
         requestedBy: isOwner ? 'va' : 'client',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
       showToast(
-        isOwner ? 'Appointment scheduled' : 'Appointment request sent to assistant'
+        meetCreated
+          ? 'Appointment scheduled with Google Meet link'
+          : isOwner
+            ? 'Appointment scheduled'
+            : 'Appointment request sent to assistant'
       );
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, `appointments/${id}`);
@@ -3983,31 +4696,22 @@ export default function App() {
     clientName: string;
     industry: string;
     selectedServiceId: string;
+    billingCurrency?: CurrencyCode;
     summaryNotes: string;
   }) => {
     if (!user || !user.email) return;
 
-    let chosenService = services.find((s) => s.id === data.selectedServiceId);
+    const chosenService =
+      registrationServices.find((s) => s.id === data.selectedServiceId) ??
+      adminOwnedServices.find((s) => s.isActive && s.id === data.selectedServiceId) ??
+      adminOwnedServices.find((s) => s.isActive && s.tier === data.selectedServiceId) ??
+      registrationServices[0];
+
     if (!chosenService) {
-      const createdIds = await seedDefaultServicePackages(user.uid);
-      const fallbackIdx = Math.max(
-        0,
-        DEFAULT_SERVICE_PACKAGES.findIndex((p) => p.tier === data.selectedServiceId)
-      );
-      const tpl = DEFAULT_SERVICE_PACKAGES[fallbackIdx] ?? DEFAULT_SERVICE_PACKAGES[0];
-      chosenService = {
-        id: createdIds[fallbackIdx] ?? createdIds[0],
-        ownerId: user.uid,
-        name: tpl.name,
-        tier: tpl.tier,
-        description: tpl.description,
-        features: tpl.features,
-        priceUsd: tpl.priceUsd,
-        priceKes: tpl.priceKes,
-        billingCycle: tpl.billingCycle,
-        includedHoursMonthly: tpl.includedHoursMonthly,
-        isActive: true,
-      };
+      const msg =
+        'Admin service packages have not been published yet. Please ask the Deskline admin to sync packages before registering.';
+      showToast(msg);
+      throw new Error(msg);
     }
 
     const bizId = `biz_${crypto.randomUUID().replace(/-/g, '')}`;
@@ -4029,6 +4733,7 @@ export default function App() {
         selectedServiceId: chosenService.id,
         selectedServiceName: sanitizeText(chosenService.name, BLUEPRINT_LIMITS.nameMax),
         billingCycle: chosenService.billingCycle,
+        billingCurrency: data.billingCurrency ?? 'KES',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -4235,6 +4940,11 @@ export default function App() {
     }
   };
 
+  // Offline Fallback Screen (never serve stale or cached user data offline)
+  if (!isOnline) {
+    return <OfflineFallbackView theme={theme} onToggleTheme={toggleTheme} />;
+  }
+
   // Auth loading state
   if (!authReady) {
     return (
@@ -4246,15 +4956,58 @@ export default function App() {
     );
   }
 
-  // Sign-In Gate (Google Basic Sign-In + Email/Password Sign-In/Sign-Up/Reset)
+  // Public Landing, Legal Pages, & Sign-In Gate
   if (!user) {
+    if (publicPage === 'landing') {
+      return (
+        <Suspense fallback={<LoadingFallback variant="page" label="Loading Deskline..." />}>
+          <PublicLandingView
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            services={adminOwnedServices}
+            onOpenSignIn={() => {
+              setAuthMode('signin');
+              setAuthError(null);
+              setAuthNotice(null);
+              navigatePublicPage('signin');
+            }}
+            onOpenLegal={(page) => navigatePublicPage(page)}
+          />
+        </Suspense>
+      );
+    }
+
+    if (publicPage === 'privacy' || publicPage === 'terms') {
+      return (
+        <Suspense fallback={<LoadingFallback variant="page" label="Loading page..." />}>
+          <PublicLegalView
+            page={publicPage}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            onBackHome={() => navigatePublicPage('landing')}
+            onSwitchPage={(next) => navigatePublicPage(next)}
+            onOpenSignIn={() => {
+              setAuthMode('signin');
+              setAuthError(null);
+              setAuthNotice(null);
+              navigatePublicPage('signin');
+            }}
+          />
+        </Suspense>
+      );
+    }
+
     return (
       <div className="min-h-screen bg-[#F4F6F9] dark:bg-slate-950 flex flex-col justify-between overflow-x-hidden">
         <header className="bg-[#0F213B] border-b border-[#1A3152] text-white">
           <div className="max-w-6xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-2 sm:gap-3">
-            <span className="text-base sm:text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0">
+            <button
+              type="button"
+              onClick={() => navigatePublicPage('landing')}
+              className="text-base sm:text-lg font-bold tracking-tight text-white hover:text-blue-200 transition-colors whitespace-nowrap shrink-0 font-display"
+            >
               Deskline
-            </span>
+            </button>
             <div className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-300">
               <span className="whitespace-nowrap">Multi-Business Console</span>
               <span className="whitespace-nowrap">Shared Client Portals</span>
@@ -4262,6 +5015,13 @@ export default function App() {
               <span className="whitespace-nowrap">M-Pesa &amp; Card Billing</span>
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => navigatePublicPage('landing')}
+                className="px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:text-white rounded hover:bg-white/10 transition-colors whitespace-nowrap"
+              >
+                Home
+              </button>
               <ThemeToggleButton
                 theme={theme}
                 onToggle={toggleTheme}
@@ -4460,7 +5220,22 @@ export default function App() {
         <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-500 dark:text-slate-400 gap-2 sm:gap-4">
             <span>Deskline Operations Workspace</span>
-            <span>Real-time Firebase Synchronization</span>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => navigatePublicPage('privacy')}
+                className="hover:text-slate-900 dark:hover:text-slate-100"
+              >
+                Privacy Policy
+              </button>
+              <button
+                type="button"
+                onClick={() => navigatePublicPage('terms')}
+                className="hover:text-slate-900 dark:hover:text-slate-100"
+              >
+                Terms
+              </button>
+            </div>
           </div>
         </footer>
       </div>
@@ -4700,81 +5475,87 @@ export default function App() {
     const isPreviewMode = isSuperAdmin || portalBusiness.ownerId === user.uid;
     return (
       <>
-        <ClientPortalView
-          business={portalBusiness}
-          accessibleBusinesses={isPreviewMode ? [] : clientBusinesses}
-          signedInEmail={user.email ?? ''}
-          onSwitchBusiness={(biz) => setPreviewBusinessId(biz.id)}
-          onSignOut={isPreviewMode ? undefined : handleSignOut}
-          tasks={tasks}
-          milestones={milestones}
-          needs={needs}
-          notifications={notifications}
-          messages={messages}
-          services={services}
-          appointments={appointments}
-          payments={payments}
-          socialAccounts={socialAccounts}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-          isPreviewMode={isPreviewMode}
-          onExitPreview={
-            isPreviewMode
-              ? () => {
-                  setWorkspaceMode('va');
-                  setPreviewBusinessId(null);
-                  setPortalParam(null);
-                  window.history.replaceState({}, '', window.location.pathname);
-                }
-              : undefined
-          }
-          onSendMessage={handleSendMessage}
-          onMarkMessageRead={handleMarkMessageRead}
-          onSubmitClientTask={handleSubmitClientTaskFromPortal}
-          onSubmitClientNeed={handleSubmitClientNeedFromPortal}
-          onSubmitTaskFeedback={handleClientFeedbackSubmit}
-          onMarkNotificationRead={handleMarkNotificationRead}
-          onInspectNotification={(notif) => setPreviewNotification(notif)}
-          onSelectServicePackage={handleSelectServicePackageFromPortal}
-          onBookAppointment={(payload) =>
-            handleCreateAppointment({
-              businessId: payload.business.id,
-              title: payload.title,
-              meetingType: payload.meetingType,
-              scheduledDate: payload.scheduledDate,
-              scheduledTime: payload.scheduledTime,
-              durationMinutes: payload.durationMinutes,
-              details: payload.details,
-              meetingLink: '',
-              status: 'Requested',
-            })
-          }
-          onCancelAppointment={(appt) =>
-            handleUpdateAppointment(appt, { status: 'Cancelled' })
-          }
-          onSubmitPayment={(payload) =>
-            handleCreatePayment({
-              businessId: payload.business.id,
-              serviceId: payload.serviceId,
-              serviceName: payload.serviceName,
-              amount: payload.amount,
-              currency: payload.currency,
-              billingCycle: payload.billingCycle,
-              billingPeriod: payload.billingPeriod,
-              paymentMethod: payload.paymentMethod,
-              mpesaPhone: payload.mpesaPhone,
-              referenceCode: payload.referenceCode,
-              notes: payload.notes,
-              status: 'Pending',
-              paidDate: new Date().toISOString().slice(0, 10),
-            })
-          }
-        />
-        {previewNotification && (
-          <NotificationPreviewModal
-            notification={previewNotification}
-            onClose={() => setPreviewNotification(null)}
+        <Suspense fallback={<LoadingFallback variant="page" label="Loading client portal..." />}>
+          <ClientPortalView
+            business={portalBusiness}
+            accessibleBusinesses={isPreviewMode ? [] : clientBusinesses}
+            signedInEmail={user.email ?? ''}
+            onSwitchBusiness={(biz) => setPreviewBusinessId(biz.id)}
+            onSignOut={isPreviewMode ? undefined : handleSignOut}
+            tasks={tasks}
+            milestones={milestones}
+            needs={needs}
+            notifications={notifications}
+            messages={messages}
+            services={adminOwnedServices}
+            appointments={appointments}
+            payments={payments}
+            socialAccounts={socialAccounts}
+            accessChecklistItems={accessChecklistItems}
+            vaWorkItems={vaWorkItems}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            isPreviewMode={isPreviewMode}
+            onExitPreview={
+              isPreviewMode
+                ? () => {
+                    setWorkspaceMode('va');
+                    setPreviewBusinessId(null);
+                    setPortalParam(null);
+                    window.history.replaceState({}, '', window.location.pathname);
+                  }
+                : undefined
+            }
+            onSendMessage={handleSendMessage}
+            onMarkMessageRead={handleMarkMessageRead}
+            onSubmitClientTask={handleSubmitClientTaskFromPortal}
+            onSubmitClientNeed={handleSubmitClientNeedFromPortal}
+            onSubmitTaskFeedback={handleClientFeedbackSubmit}
+            onMarkNotificationRead={handleMarkNotificationRead}
+            onInspectNotification={(notif) => setPreviewNotification(notif)}
+            onSelectServicePackage={handleSelectServicePackageFromPortal}
+            onBookAppointment={(payload) =>
+              handleCreateAppointment({
+                businessId: payload.business.id,
+                title: payload.title,
+                meetingType: payload.meetingType,
+                scheduledDate: payload.scheduledDate,
+                scheduledTime: payload.scheduledTime,
+                durationMinutes: payload.durationMinutes,
+                details: payload.details,
+                meetingLink: '',
+                status: 'Requested',
+              })
+            }
+            onCancelAppointment={(appt) =>
+              handleUpdateAppointment(appt, { status: 'Cancelled' })
+            }
+            onSubmitPayment={(payload) =>
+              handleCreatePayment({
+                businessId: payload.business.id,
+                serviceId: payload.serviceId,
+                serviceName: payload.serviceName,
+                amount: payload.amount,
+                currency: payload.currency,
+                billingCycle: payload.billingCycle,
+                billingPeriod: payload.billingPeriod,
+                paymentMethod: payload.paymentMethod,
+                mpesaPhone: payload.mpesaPhone,
+                referenceCode: payload.referenceCode,
+                notes: payload.notes,
+                status: 'Pending',
+                paidDate: new Date().toISOString().slice(0, 10),
+              })
+            }
           />
+        </Suspense>
+        {previewNotification && (
+          <Suspense fallback={<LoadingFallback variant="modal" label="Loading preview..." />}>
+            <NotificationPreviewModal
+              notification={previewNotification}
+              onClose={() => setPreviewNotification(null)}
+            />
+          </Suspense>
         )}
         {toastMessage && (
           <div className="fixed bottom-5 right-5 z-50 bg-slate-900 dark:bg-slate-800 border border-slate-800 dark:border-slate-700 text-white text-xs font-medium px-4 py-3 rounded-md shadow-lg max-w-sm">
@@ -4881,13 +5662,15 @@ export default function App() {
                                     ? 'WooCommerce & Shopify'
                                     : navSection === 'docs'
                                       ? 'Google Docs'
-                                      : navSection === 'gmail'
-                                        ? 'Gmail Inbox'
-                                        : navSection === 'notifications'
-                                          ? 'Status Notifications'
-                                          : navSection === 'backups'
-                                            ? 'Client Backups'
-                                            : 'Automation Rules';
+                                      : navSection === 'sheets'
+                                        ? 'Google Sheets'
+                                        : navSection === 'gmail'
+                                          ? 'Gmail Inbox'
+                                          : navSection === 'notifications'
+                                            ? 'Status Notifications'
+                                            : navSection === 'backups'
+                                              ? 'Client Backups'
+                                              : 'Automation Rules';
 
   const navLinkClass = (active: boolean) =>
     `w-full flex items-center ${
@@ -4910,7 +5693,7 @@ export default function App() {
 
       {/* Left Navy Sidebar (Collapsible on Desktop, Compact Drawer on Mobile) */}
       <aside
-        className={`fixed lg:sticky top-0 left-0 z-40 h-screen bg-[#0B192C] text-slate-200 border-r border-[#162944] flex flex-col justify-between transition-all duration-200 ${
+        className={`fixed lg:sticky top-0 left-0 z-40 h-[100dvh] lg:h-screen bg-[#0B192C] text-slate-200 border-r border-[#162944] flex flex-col justify-between transition-all duration-200 ${
           sidebarCollapsed
             ? 'w-[260px] max-w-[80vw] lg:w-[72px]'
             : 'w-[260px] max-w-[80vw] lg:w-[256px]'
@@ -4918,7 +5701,7 @@ export default function App() {
       >
         <div className="flex flex-col min-h-0 flex-1">
           <div
-            className={`px-4 py-3.5 border-b border-[#162944] flex items-center ${
+            className={`px-4 py-3.5 border-b border-[#162944] flex items-center shrink-0 ${
               sidebarCollapsed ? 'justify-between lg:justify-center' : 'justify-between'
             }`}
           >
@@ -4954,585 +5737,884 @@ export default function App() {
             </div>
           </div>
 
-          <div className="p-2.5 space-y-1 overflow-y-auto flex-1">
-            <button
-              type="button"
-              title="Overview"
-              onClick={() => {
-                setNavSection('overview');
-                setSelectedBusinessId(null);
-                setMobileNavOpen(false);
-              }}
-              className={navLinkClass(navSection === 'overview')}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <LayoutDashboard className="w-4 h-4 shrink-0" />
-                <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Overview</span>
-              </span>
-            </button>
-
-            {isSuperAdmin && (
+          <nav
+            aria-label="Sidebar navigation"
+            className="p-2.5 space-y-2.5 overflow-y-auto flex-1 min-h-0"
+          >
+            {/* 1. Home */}
+            <div>
               <button
                 type="button"
-                title="Super Admin Console"
-                onClick={() => {
-                  setNavSection('super_admin');
-                  setSelectedBusinessId(null);
-                  setMobileNavOpen(false);
-                }}
-                className={navLinkClass(navSection === 'super_admin')}
+                onClick={() => toggleSidebarGroup('home')}
+                aria-expanded={openSidebarGroups.home}
+                className={`w-full flex items-center justify-between px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200 transition-colors ${
+                  sidebarCollapsed ? 'lg:hidden' : ''
+                }`}
               >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <ShieldCheck className="w-4 h-4 shrink-0 text-blue-400" />
-                  <span className={sidebarCollapsed ? 'lg:hidden' : ''}>
-                    Super Admin
+                <span>Home</span>
+                {openSidebarGroups.home ? (
+                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                )}
+              </button>
+              <div
+                className={`mt-1 space-y-1 ${
+                  openSidebarGroups.home ? 'block' : sidebarCollapsed ? 'hidden lg:block' : 'hidden'
+                }`}
+              >
+                <button
+                  type="button"
+                  title="Overview"
+                  onClick={() => {
+                    setNavSection('overview');
+                    setSelectedBusinessId(null);
+                    setMobileNavOpen(false);
+                  }}
+                  className={navLinkClass(navSection === 'overview')}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <LayoutDashboard className="w-4 h-4 shrink-0" />
+                    <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Overview</span>
                   </span>
-                </span>
-                {platformUsers.length > 0 && (
+                </button>
+              </div>
+            </div>
+
+            {/* 2. Work */}
+            <div className="pt-2 border-t border-[#162944]">
+              <button
+                type="button"
+                onClick={() => toggleSidebarGroup('work')}
+                aria-expanded={openSidebarGroups.work}
+                className={`w-full flex items-center justify-between px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200 transition-colors ${
+                  sidebarCollapsed ? 'lg:hidden' : ''
+                }`}
+              >
+                <span>Work</span>
+                {openSidebarGroups.work ? (
+                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                )}
+              </button>
+              <div
+                className={`mt-1 space-y-1 ${
+                  openSidebarGroups.work ? 'block' : sidebarCollapsed ? 'hidden lg:block' : 'hidden'
+                }`}
+              >
+                <button
+                  type="button"
+                  title="All Tasks"
+                  onClick={() => {
+                    setNavSection('tasks');
+                    setSelectedBusinessId(null);
+                    setMobileNavOpen(false);
+                  }}
+                  className={navLinkClass(navSection === 'tasks')}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <ClipboardList className="w-4 h-4 shrink-0" />
+                    <span className={sidebarCollapsed ? 'lg:hidden' : ''}>All Tasks</span>
+                  </span>
                   <span
-                    className={`text-xs font-mono tabular-nums text-blue-300 ${
+                    className={`text-xs font-mono tabular-nums text-slate-400 ${
                       sidebarCollapsed ? 'lg:hidden' : ''
                     }`}
                   >
-                    {platformUsers.length}
+                    {openTasks.length}
                   </span>
-                )}
-              </button>
-            )}
+                </button>
 
-            <button
-              type="button"
-              title="All Tasks"
-              onClick={() => {
-                setNavSection('tasks');
-                setSelectedBusinessId(null);
-                setMobileNavOpen(false);
-              }}
-              className={navLinkClass(navSection === 'tasks')}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <ClipboardList className="w-4 h-4 shrink-0" />
-                <span className={sidebarCollapsed ? 'lg:hidden' : ''}>All Tasks</span>
-              </span>
-              <span
-                className={`text-xs font-mono tabular-nums text-slate-400 ${
-                  sidebarCollapsed ? 'lg:hidden' : ''
-                }`}
-              >
-                {openTasks.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              title="Timelines"
-              onClick={() => {
-                setNavSection('milestones');
-                setSelectedBusinessId(null);
-                setMobileNavOpen(false);
-              }}
-              className={navLinkClass(navSection === 'milestones')}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <CalendarRange className="w-4 h-4 shrink-0" />
-                <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Timelines</span>
-              </span>
-              <span
-                className={`text-xs font-mono tabular-nums text-slate-400 ${
-                  sidebarCollapsed ? 'lg:hidden' : ''
-                }`}
-              >
-                {milestones.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              title="Client Needs"
-              onClick={() => {
-                setNavSection('needs');
-                setSelectedBusinessId(null);
-                setMobileNavOpen(false);
-              }}
-              className={navLinkClass(navSection === 'needs')}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <Inbox className="w-4 h-4 shrink-0" />
-                <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Client Needs</span>
-              </span>
-              <span
-                className={`text-xs font-mono tabular-nums text-slate-400 ${
-                  sidebarCollapsed ? 'lg:hidden' : ''
-                }`}
-              >
-                {openNeedsCount}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              title="Calendar"
-              onClick={() => {
-                setNavSection('calendar');
-                setSelectedBusinessId(null);
-                setMobileNavOpen(false);
-              }}
-              className={navLinkClass(navSection === 'calendar')}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <Calendar className="w-4 h-4 shrink-0" />
-                <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Calendar</span>
-              </span>
-              <span
-                className={`text-xs font-mono tabular-nums text-slate-400 ${
-                  sidebarCollapsed ? 'lg:hidden' : ''
-                }`}
-              >
-                {openAppointmentsCount +
-                  openTasks.filter((t) => Boolean(t.dueDate)).length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              title="Appointments"
-              onClick={() => {
-                setNavSection('appointments');
-                setSelectedBusinessId(null);
-                setMobileNavOpen(false);
-              }}
-              className={navLinkClass(navSection === 'appointments')}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <CalendarClock className="w-4 h-4 shrink-0" />
-                <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Appointments</span>
-              </span>
-              <span
-                className={`text-xs font-mono tabular-nums text-slate-400 ${
-                  sidebarCollapsed ? 'lg:hidden' : ''
-                }`}
-              >
-                {openAppointmentsCount}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              title="Services"
-              onClick={() => {
-                setNavSection('services');
-                setSelectedBusinessId(null);
-                setMobileNavOpen(false);
-              }}
-              className={navLinkClass(navSection === 'services')}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <Layers className="w-4 h-4 shrink-0" />
-                <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Services</span>
-              </span>
-              <span
-                className={`text-xs font-mono tabular-nums text-slate-400 ${
-                  sidebarCollapsed ? 'lg:hidden' : ''
-                }`}
-              >
-                {services.filter((s) => s.isActive).length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              title="Payments"
-              onClick={() => {
-                setNavSection('payments');
-                setSelectedBusinessId(null);
-                setMobileNavOpen(false);
-              }}
-              className={navLinkClass(navSection === 'payments')}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <CreditCard className="w-4 h-4 shrink-0" />
-                <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Payments</span>
-              </span>
-              <span
-                className={`text-xs font-mono tabular-nums ${
-                  pendingPaymentsCount > 0 ? 'text-amber-300 font-semibold' : 'text-slate-400'
-                } ${sidebarCollapsed ? 'lg:hidden' : ''}`}
-              >
-                {pendingPaymentsCount > 0 ? pendingPaymentsCount : payments.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              title="Client Messages"
-              onClick={() => {
-                setNavSection('messages');
-                setSelectedBusinessId(null);
-                setMobileNavOpen(false);
-              }}
-              className={navLinkClass(navSection === 'messages')}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <MessageSquare className="w-4 h-4 shrink-0" />
-                <span className={sidebarCollapsed ? 'lg:hidden' : ''}>
-                  Client Messages
-                </span>
-              </span>
-              <span
-                className={`text-xs font-mono tabular-nums ${
-                  unreadClientMessagesCount > 0
-                    ? 'text-blue-300 font-semibold'
-                    : 'text-slate-400'
-                } ${sidebarCollapsed ? 'lg:hidden' : ''}`}
-              >
-                {unreadClientMessagesCount > 0
-                  ? unreadClientMessagesCount
-                  : messages.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              title="WhatsApp"
-              onClick={() => {
-                setNavSection('whatsapp');
-                setSelectedBusinessId(null);
-                setMobileNavOpen(false);
-              }}
-              className={navLinkClass(navSection === 'whatsapp')}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <MessageCircle className="w-4 h-4 shrink-0 text-emerald-400" />
-                <span className={sidebarCollapsed ? 'lg:hidden' : ''}>WhatsApp</span>
-              </span>
-              <span
-                className={`text-xs font-mono tabular-nums text-slate-400 ${
-                  sidebarCollapsed ? 'lg:hidden' : ''
-                }`}
-              >
-                {businesses.filter((b) => isValidWhatsappPhone(b.clientWhatsapp)).length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              title="Metricool"
-              onClick={() => {
-                setNavSection('metricool');
-                setSelectedBusinessId(null);
-                setMobileNavOpen(false);
-              }}
-              className={navLinkClass(navSection === 'metricool')}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <BarChart3 className="w-4 h-4 shrink-0 text-blue-400" />
-                <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Metricool</span>
-              </span>
-              <span
-                className={`text-xs font-mono tabular-nums text-slate-400 ${
-                  sidebarCollapsed ? 'lg:hidden' : ''
-                }`}
-              >
-                {
-                  businesses.filter(
-                    (b) =>
-                      (b.metricoolStatus ??
-                        (isValidHttpUrl(b.metricoolUrl)
-                          ? 'Connected'
-                          : 'Needs Setup')) === 'Connected'
-                  ).length
-                }
-              </span>
-            </button>
-
-            <button
-              type="button"
-              title="Social Accounts"
-              onClick={() => {
-                setNavSection('social');
-                setSelectedBusinessId(null);
-                setMobileNavOpen(false);
-              }}
-              className={navLinkClass(navSection === 'social')}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <Share2 className="w-4 h-4 shrink-0 text-sky-400" />
-                <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Social Accounts</span>
-              </span>
-              <span
-                className={`text-xs font-mono tabular-nums text-slate-400 ${
-                  sidebarCollapsed ? 'lg:hidden' : ''
-                }`}
-              >
-                {socialAccounts.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              title="VA Services Hub"
-              onClick={() => {
-                setNavSection('va_assistants');
-                setSelectedBusinessId(null);
-                setMobileNavOpen(false);
-              }}
-              className={navLinkClass(navSection === 'va_assistants')}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <Briefcase className="w-4 h-4 shrink-0 text-indigo-400" />
-                <span className={sidebarCollapsed ? 'lg:hidden' : ''}>VA Services</span>
-              </span>
-              <span
-                className={`text-xs font-mono tabular-nums text-slate-400 ${
-                  sidebarCollapsed ? 'lg:hidden' : ''
-                }`}
-              >
-                {vaWorkItems.filter((w) => w.status !== 'Delivered').length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              title="WooCommerce & Shopify Stores"
-              onClick={() => {
-                setNavSection('ecommerce');
-                setSelectedBusinessId(null);
-                setMobileNavOpen(false);
-              }}
-              className={navLinkClass(navSection === 'ecommerce')}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <ShoppingBag className="w-4 h-4 shrink-0 text-emerald-400" />
-                <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Stores</span>
-              </span>
-              <span
-                className={`text-xs font-mono tabular-nums text-slate-400 ${
-                  sidebarCollapsed ? 'lg:hidden' : ''
-                }`}
-              >
-                {ecommerceStores.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              title="Google Docs"
-              onClick={() => {
-                setNavSection('docs');
-                setSelectedBusinessId(null);
-                setMobileNavOpen(false);
-              }}
-              className={navLinkClass(navSection === 'docs')}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <FileText className="w-4 h-4 shrink-0 text-blue-400" />
-                <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Google Docs</span>
-              </span>
-              <span
-                className={`text-xs ${
-                  docsServiceToken
-                    ? 'text-emerald-300'
-                    : googleTokenExpired
-                      ? 'text-amber-300 font-semibold'
-                      : 'text-slate-400'
-                } ${sidebarCollapsed ? 'lg:hidden' : ''}`}
-              >
-                {docsServiceToken ? 'Linked' : googleTokenExpired ? 'Reconnect' : 'Connect'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              title="Gmail Inbox"
-              onClick={() => {
-                setNavSection('gmail');
-                setSelectedBusinessId(null);
-                setMobileNavOpen(false);
-              }}
-              className={navLinkClass(navSection === 'gmail')}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <Mail className="w-4 h-4 shrink-0" />
-                <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Gmail Inbox</span>
-              </span>
-              <span
-                className={`text-xs ${
-                  gmailServiceToken
-                    ? 'text-emerald-300'
-                    : googleTokenExpired
-                      ? 'text-amber-300 font-semibold'
-                      : 'text-slate-400'
-                } ${sidebarCollapsed ? 'lg:hidden' : ''}`}
-              >
-                {gmailServiceToken ? 'Linked' : googleTokenExpired ? 'Reconnect' : 'Connect'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              title="Notifications"
-              onClick={() => {
-                setNavSection('notifications');
-                setSelectedBusinessId(null);
-                setMobileNavOpen(false);
-              }}
-              className={navLinkClass(navSection === 'notifications')}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <Bell className="w-4 h-4 shrink-0" />
-                <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Notifications</span>
-              </span>
-              <span
-                className={`text-xs font-mono tabular-nums text-slate-400 ${
-                  sidebarCollapsed ? 'lg:hidden' : ''
-                }`}
-              >
-                {notifications.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              title="Automation Rules"
-              onClick={() => {
-                setNavSection('automation');
-                setSelectedBusinessId(null);
-                setMobileNavOpen(false);
-              }}
-              className={navLinkClass(navSection === 'automation')}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <Settings className="w-4 h-4 shrink-0" />
-                <span className={sidebarCollapsed ? 'lg:hidden' : ''}>
-                  Automation Rules
-                </span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              title="Client Backups"
-              onClick={() => {
-                setNavSection('backups');
-                setSelectedBusinessId(null);
-                setMobileNavOpen(false);
-              }}
-              className={navLinkClass(navSection === 'backups')}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <ArchiveRestore className="w-4 h-4 shrink-0" />
-                <span className={sidebarCollapsed ? 'lg:hidden' : ''}>
-                  Backups
-                </span>
-              </span>
-              {clientBackups.length > 0 && (
-                <span
-                  className={`text-xs font-mono tabular-nums text-slate-400 ${
-                    sidebarCollapsed ? 'lg:hidden' : ''
-                  }`}
-                >
-                  {clientBackups.length}
-                </span>
-              )}
-            </button>
-
-            {/* Client Businesses Directory */}
-            <div className="pt-4 mt-4 border-t border-[#162944]">
-              <div
-                className={`px-3 mb-2 flex items-center ${
-                  sidebarCollapsed ? 'lg:justify-center' : 'justify-between'
-                } justify-between`}
-              >
-                <span
-                  className={`text-xs font-semibold text-slate-400 ${
-                    sidebarCollapsed ? 'lg:hidden' : ''
-                  }`}
-                >
-                  Client Businesses
-                </span>
                 <button
                   type="button"
+                  title="Timelines"
                   onClick={() => {
-                    setEditingBusiness(null);
-                    setBusinessModalOpen(true);
+                    setNavSection('milestones');
+                    setSelectedBusinessId(null);
                     setMobileNavOpen(false);
                   }}
-                  className="p-1 text-slate-300 hover:text-white rounded hover:bg-white/10 transition-colors"
-                  title="Add Client"
-                  aria-label="Add Client"
+                  className={navLinkClass(navSection === 'milestones')}
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <CalendarRange className="w-4 h-4 shrink-0" />
+                    <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Timelines</span>
+                  </span>
+                  <span
+                    className={`text-xs font-mono tabular-nums text-slate-400 ${
+                      sidebarCollapsed ? 'lg:hidden' : ''
+                    }`}
+                  >
+                    {milestones.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  title="Client Needs"
+                  onClick={() => {
+                    setNavSection('needs');
+                    setSelectedBusinessId(null);
+                    setMobileNavOpen(false);
+                  }}
+                  className={navLinkClass(navSection === 'needs')}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Inbox className="w-4 h-4 shrink-0" />
+                    <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Client Needs</span>
+                  </span>
+                  <span
+                    className={`text-xs font-mono tabular-nums text-slate-400 ${
+                      sidebarCollapsed ? 'lg:hidden' : ''
+                    }`}
+                  >
+                    {openNeedsCount}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  title="Calendar"
+                  onClick={() => {
+                    setNavSection('calendar');
+                    setSelectedBusinessId(null);
+                    setMobileNavOpen(false);
+                  }}
+                  className={navLinkClass(navSection === 'calendar')}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Calendar className="w-4 h-4 shrink-0" />
+                    <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Calendar</span>
+                  </span>
+                  <span
+                    className={`text-xs font-mono tabular-nums text-slate-400 ${
+                      sidebarCollapsed ? 'lg:hidden' : ''
+                    }`}
+                  >
+                    {openAppointmentsCount +
+                      openTasks.filter((t) => Boolean(t.dueDate)).length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  title="Appointments"
+                  onClick={() => {
+                    setNavSection('appointments');
+                    setSelectedBusinessId(null);
+                    setMobileNavOpen(false);
+                  }}
+                  className={navLinkClass(navSection === 'appointments')}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <CalendarClock className="w-4 h-4 shrink-0" />
+                    <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Appointments</span>
+                  </span>
+                  <span
+                    className={`text-xs font-mono tabular-nums text-slate-400 ${
+                      sidebarCollapsed ? 'lg:hidden' : ''
+                    }`}
+                  >
+                    {openAppointmentsCount}
+                  </span>
                 </button>
               </div>
+            </div>
 
-              {businesses.length === 0 ? (
-                <div
-                  className={`px-3 py-2 text-xs text-slate-400 ${
-                    sidebarCollapsed ? 'lg:hidden' : ''
-                  }`}
+            {/* 3. Clients */}
+            <div className="pt-2 border-t border-[#162944]">
+              <button
+                type="button"
+                onClick={() => toggleSidebarGroup('clients')}
+                aria-expanded={openSidebarGroups.clients}
+                className={`w-full flex items-center justify-between px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200 transition-colors ${
+                  sidebarCollapsed ? 'lg:hidden' : ''
+                }`}
+              >
+                <span>Clients</span>
+                {openSidebarGroups.clients ? (
+                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                )}
+              </button>
+              <div
+                className={`mt-1 space-y-1 ${
+                  openSidebarGroups.clients ? 'block' : sidebarCollapsed ? 'hidden lg:block' : 'hidden'
+                }`}
+              >
+                <button
+                  type="button"
+                  title="Client Messages"
+                  onClick={() => {
+                    setNavSection('messages');
+                    setSelectedBusinessId(null);
+                    setMobileNavOpen(false);
+                  }}
+                  className={navLinkClass(navSection === 'messages')}
                 >
-                  No clients added yet.
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <MessageSquare className="w-4 h-4 shrink-0" />
+                    <span className={sidebarCollapsed ? 'lg:hidden' : ''}>
+                      Client Messages
+                    </span>
+                  </span>
+                  <span
+                    className={`text-xs font-mono tabular-nums ${
+                      unreadClientMessagesCount > 0
+                        ? 'text-blue-300 font-semibold'
+                        : 'text-slate-400'
+                    } ${sidebarCollapsed ? 'lg:hidden' : ''}`}
+                  >
+                    {unreadClientMessagesCount > 0
+                      ? unreadClientMessagesCount
+                      : messages.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  title="WhatsApp"
+                  onClick={() => {
+                    setNavSection('whatsapp');
+                    setSelectedBusinessId(null);
+                    setMobileNavOpen(false);
+                  }}
+                  className={navLinkClass(navSection === 'whatsapp')}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <MessageCircle className="w-4 h-4 shrink-0 text-emerald-400" />
+                    <span className={sidebarCollapsed ? 'lg:hidden' : ''}>WhatsApp</span>
+                  </span>
+                  <span
+                    className={`text-xs font-mono tabular-nums text-slate-400 ${
+                      sidebarCollapsed ? 'lg:hidden' : ''
+                    }`}
+                  >
+                    {businesses.filter((b) => isValidWhatsappPhone(b.clientWhatsapp)).length}
+                  </span>
+                </button>
+
+                {/* Client Businesses Directory */}
+                <div className="pt-2">
+                  <div
+                    className={`px-3 mb-1.5 flex items-center ${
+                      sidebarCollapsed ? 'lg:justify-center' : 'justify-between'
+                    } justify-between`}
+                  >
+                    <span
+                      className={`text-xs font-semibold text-slate-400 ${
+                        sidebarCollapsed ? 'lg:hidden' : ''
+                      }`}
+                    >
+                      Client Businesses
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingBusiness(null);
+                        setBusinessModalOpen(true);
+                        setMobileNavOpen(false);
+                      }}
+                      className="p-1 text-slate-300 hover:text-white rounded hover:bg-white/10 transition-colors"
+                      title="Add Client"
+                      aria-label="Add Client"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {businesses.length === 0 ? (
+                    <div
+                      className={`px-3 py-1.5 text-xs text-slate-400 ${
+                        sidebarCollapsed ? 'lg:hidden' : ''
+                      }`}
+                    >
+                      No clients added yet.
+                    </div>
+                  ) : (
+                    <div className="space-y-1">
+                      {businesses.map((biz) => {
+                        const activeCount = tasks.filter(
+                          (t) =>
+                            t.businessId === biz.id &&
+                            t.status !== 'Completed' &&
+                            t.status !== 'Archive'
+                        ).length;
+                        const isSelected =
+                          navSection === 'business' && selectedBusinessId === biz.id;
+                        return (
+                          <button
+                            key={biz.id}
+                            type="button"
+                            title={biz.name}
+                            onClick={() => {
+                              setSelectedBusinessId(biz.id);
+                              setNavSection('business');
+                              setBusinessTab('tasks');
+                              setMobileNavOpen(false);
+                            }}
+                            className={`w-full flex items-center ${
+                              sidebarCollapsed
+                                ? 'lg:justify-center lg:px-2'
+                                : 'justify-between px-3'
+                            } justify-between gap-2 px-3 py-2 text-sm rounded-md transition-colors ${
+                              isSelected
+                                ? 'bg-blue-600/25 text-white font-semibold'
+                                : 'text-slate-300 hover:text-white hover:bg-white/5'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <Avatar src={biz.avatarUrl} name={biz.name} size="sm" />
+                              <span
+                                className={`truncate ${
+                                  sidebarCollapsed ? 'lg:hidden' : ''
+                                }`}
+                              >
+                                {biz.name}
+                              </span>
+                            </span>
+                            <span
+                              className={`text-xs font-mono tabular-nums text-slate-400 shrink-0 ${
+                                sidebarCollapsed ? 'lg:hidden' : ''
+                              }`}
+                            >
+                              {activeCount}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              ) : (
-                <div className="space-y-1">
-                  {businesses.map((biz) => {
-                    const activeCount = tasks.filter(
-                      (t) =>
-                        t.businessId === biz.id &&
-                        t.status !== 'Completed' &&
-                        t.status !== 'Archive'
-                    ).length;
-                    const isSelected =
-                      navSection === 'business' && selectedBusinessId === biz.id;
-                    return (
+              </div>
+            </div>
+
+            {/* 4. VA Departments */}
+            <div className="pt-2 border-t border-[#162944]">
+              <button
+                type="button"
+                onClick={() => toggleSidebarGroup('va_departments')}
+                aria-expanded={openSidebarGroups.va_departments}
+                className={`w-full flex items-center justify-between px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200 transition-colors ${
+                  sidebarCollapsed ? 'lg:hidden' : ''
+                }`}
+              >
+                <span>VA Departments</span>
+                {openSidebarGroups.va_departments ? (
+                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                )}
+              </button>
+              <div
+                className={`mt-1 space-y-1 ${
+                  openSidebarGroups.va_departments
+                    ? 'block'
+                    : sidebarCollapsed
+                      ? 'hidden lg:block'
+                      : 'hidden'
+                }`}
+              >
+                <button
+                  type="button"
+                  title="VA Services Hub"
+                  onClick={() => {
+                    setNavSection('va_assistants');
+                    setSelectedVaDepartment('all');
+                    setSelectedBusinessId(null);
+                    setMobileNavOpen(false);
+                  }}
+                  className={navLinkClass(
+                    navSection === 'va_assistants' && selectedVaDepartment === 'all'
+                  )}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Briefcase className="w-4 h-4 shrink-0 text-indigo-400" />
+                    <span className={sidebarCollapsed ? 'lg:hidden' : ''}>VA Services</span>
+                  </span>
+                  <span
+                    className={`text-xs font-mono tabular-nums text-slate-400 ${
+                      sidebarCollapsed ? 'lg:hidden' : ''
+                    }`}
+                  >
+                    {vaWorkItems.filter((w) => w.status !== 'Delivered').length}
+                  </span>
+                </button>
+
+                {/* 8 Departments + nested connected tools */}
+                {VA_SPECIALTIES.map((spec) => {
+                  const deptCount = vaWorkItems.filter(
+                    (w) =>
+                      w.status !== 'Delivered' && normalizeVaType(w.vaType) === spec.id
+                  ).length;
+                  const isDeptActive =
+                    navSection === 'va_assistants' && selectedVaDepartment === spec.id;
+
+                  return (
+                    <div key={spec.id} className="space-y-0.5">
                       <button
-                        key={biz.id}
                         type="button"
-                        title={biz.name}
+                        title={`${spec.label} Department`}
                         onClick={() => {
-                          setSelectedBusinessId(biz.id);
-                          setNavSection('business');
-                          setBusinessTab('tasks');
+                          setSelectedVaDepartment(spec.id);
+                          setNavSection('va_assistants');
+                          setSelectedBusinessId(null);
                           setMobileNavOpen(false);
                         }}
-                        className={`w-full flex items-center ${
-                          sidebarCollapsed
-                            ? 'lg:justify-center lg:px-2'
-                            : 'justify-between px-3'
-                        } justify-between gap-2 px-3 py-2 text-sm rounded-md transition-colors ${
-                          isSelected
-                            ? 'bg-blue-600/25 text-white font-semibold'
+                        className={`w-full flex items-center justify-between gap-2 pl-6 pr-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                          sidebarCollapsed ? 'lg:hidden' : ''
+                        } ${
+                          isDeptActive
+                            ? 'bg-[#162C4E] text-white'
                             : 'text-slate-300 hover:text-white hover:bg-white/5'
                         }`}
                       >
-                        <span className="flex items-center gap-2 min-w-0">
-                          <Avatar src={biz.avatarUrl} name={biz.name} size="sm" />
+                        <span className="flex items-center gap-2 min-w-0 truncate">
                           <span
-                            className={`truncate ${
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                              isDeptActive ? 'bg-blue-400' : 'bg-slate-500'
+                            }`}
+                          />
+                          <span className="truncate">{spec.label}</span>
+                        </span>
+                        {deptCount > 0 && (
+                          <span className="text-[11px] font-mono tabular-nums text-slate-400 shrink-0">
+                            {deptCount}
+                          </span>
+                        )}
+                      </button>
+
+                      {spec.id === 'social_media' && (
+                        <>
+                          <button
+                            type="button"
+                            title="Social Accounts"
+                            onClick={() => {
+                              setNavSection('social');
+                              setSelectedBusinessId(null);
+                              setMobileNavOpen(false);
+                            }}
+                            className={`w-full flex items-center ${
+                              sidebarCollapsed
+                                ? 'lg:justify-center lg:px-2 pl-8 pr-3'
+                                : 'justify-between pl-8 pr-3'
+                            } justify-between py-1.5 text-xs font-medium rounded-md transition-colors ${
+                              navSection === 'social'
+                                ? 'bg-[#162C4E] text-white'
+                                : 'text-slate-300 hover:text-white hover:bg-white/5'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <Share2 className="w-3.5 h-3.5 shrink-0 text-sky-400" />
+                              <span className={sidebarCollapsed ? 'lg:hidden' : ''}>
+                                Social Accounts
+                              </span>
+                            </span>
+                            <span
+                              className={`text-[11px] font-mono tabular-nums text-slate-400 ${
+                                sidebarCollapsed ? 'lg:hidden' : ''
+                              }`}
+                            >
+                              {socialAccounts.length}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            title="Metricool"
+                            onClick={() => {
+                              setNavSection('metricool');
+                              setSelectedBusinessId(null);
+                              setMobileNavOpen(false);
+                            }}
+                            className={`w-full flex items-center ${
+                              sidebarCollapsed
+                                ? 'lg:justify-center lg:px-2 pl-8 pr-3'
+                                : 'justify-between pl-8 pr-3'
+                            } justify-between py-1.5 text-xs font-medium rounded-md transition-colors ${
+                              navSection === 'metricool'
+                                ? 'bg-[#162C4E] text-white'
+                                : 'text-slate-300 hover:text-white hover:bg-white/5'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <BarChart3 className="w-3.5 h-3.5 shrink-0 text-blue-400" />
+                              <span className={sidebarCollapsed ? 'lg:hidden' : ''}>
+                                Metricool
+                              </span>
+                            </span>
+                            <span
+                              className={`text-[11px] font-mono tabular-nums text-slate-400 ${
+                                sidebarCollapsed ? 'lg:hidden' : ''
+                              }`}
+                            >
+                              {
+                                businesses.filter(
+                                  (b) =>
+                                    (b.metricoolStatus ??
+                                      (isValidHttpUrl(b.metricoolUrl)
+                                        ? 'Connected'
+                                        : 'Needs Setup')) === 'Connected'
+                                ).length
+                              }
+                            </span>
+                          </button>
+                        </>
+                      )}
+
+                      {spec.id === 'ecommerce' && (
+                        <button
+                          type="button"
+                          title="WooCommerce & Shopify Stores"
+                          onClick={() => {
+                            setNavSection('ecommerce');
+                            setSelectedBusinessId(null);
+                            setMobileNavOpen(false);
+                          }}
+                          className={`w-full flex items-center ${
+                            sidebarCollapsed
+                              ? 'lg:justify-center lg:px-2 pl-8 pr-3'
+                              : 'justify-between pl-8 pr-3'
+                          } justify-between py-1.5 text-xs font-medium rounded-md transition-colors ${
+                            navSection === 'ecommerce'
+                              ? 'bg-[#162C4E] text-white'
+                              : 'text-slate-300 hover:text-white hover:bg-white/5'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <ShoppingBag className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
+                            <span className={sidebarCollapsed ? 'lg:hidden' : ''}>
+                              Stores
+                            </span>
+                          </span>
+                          <span
+                            className={`text-[11px] font-mono tabular-nums text-slate-400 ${
                               sidebarCollapsed ? 'lg:hidden' : ''
                             }`}
                           >
-                            {biz.name}
+                            {ecommerceStores.length}
                           </span>
-                        </span>
-                        <span
-                          className={`text-xs font-mono tabular-nums text-slate-400 shrink-0 ${
-                            sidebarCollapsed ? 'lg:hidden' : ''
-                          }`}
-                        >
-                          {activeCount}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+
+            {/* 5. Money */}
+            <div className="pt-2 border-t border-[#162944]">
+              <button
+                type="button"
+                onClick={() => toggleSidebarGroup('money')}
+                aria-expanded={openSidebarGroups.money}
+                className={`w-full flex items-center justify-between px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200 transition-colors ${
+                  sidebarCollapsed ? 'lg:hidden' : ''
+                }`}
+              >
+                <span>Money</span>
+                {openSidebarGroups.money ? (
+                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                )}
+              </button>
+              <div
+                className={`mt-1 space-y-1 ${
+                  openSidebarGroups.money ? 'block' : sidebarCollapsed ? 'hidden lg:block' : 'hidden'
+                }`}
+              >
+                <button
+                  type="button"
+                  title="Services"
+                  onClick={() => {
+                    setNavSection('services');
+                    setSelectedBusinessId(null);
+                    setMobileNavOpen(false);
+                  }}
+                  className={navLinkClass(navSection === 'services')}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Layers className="w-4 h-4 shrink-0" />
+                    <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Services</span>
+                  </span>
+                  <span
+                    className={`text-xs font-mono tabular-nums text-slate-400 ${
+                      sidebarCollapsed ? 'lg:hidden' : ''
+                    }`}
+                  >
+                    {services.filter((s) => s.isActive).length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  title="Payments"
+                  onClick={() => {
+                    setNavSection('payments');
+                    setSelectedBusinessId(null);
+                    setMobileNavOpen(false);
+                  }}
+                  className={navLinkClass(navSection === 'payments')}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <CreditCard className="w-4 h-4 shrink-0" />
+                    <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Payments</span>
+                  </span>
+                  <span
+                    className={`text-xs font-mono tabular-nums ${
+                      pendingPaymentsCount > 0 ? 'text-amber-300 font-semibold' : 'text-slate-400'
+                    } ${sidebarCollapsed ? 'lg:hidden' : ''}`}
+                  >
+                    {pendingPaymentsCount > 0 ? pendingPaymentsCount : payments.length}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* 6. Connected Apps */}
+            <div className="pt-2 border-t border-[#162944]">
+              <button
+                type="button"
+                onClick={() => toggleSidebarGroup('connected_apps')}
+                aria-expanded={openSidebarGroups.connected_apps}
+                className={`w-full flex items-center justify-between px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200 transition-colors ${
+                  sidebarCollapsed ? 'lg:hidden' : ''
+                }`}
+              >
+                <span>Connected Apps</span>
+                {openSidebarGroups.connected_apps ? (
+                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                )}
+              </button>
+              <div
+                className={`mt-1 space-y-1 ${
+                  openSidebarGroups.connected_apps
+                    ? 'block'
+                    : sidebarCollapsed
+                      ? 'hidden lg:block'
+                      : 'hidden'
+                }`}
+              >
+                <button
+                  type="button"
+                  title="Google Docs"
+                  onClick={() => {
+                    setNavSection('docs');
+                    setSelectedBusinessId(null);
+                    setMobileNavOpen(false);
+                  }}
+                  className={navLinkClass(navSection === 'docs')}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <FileText className="w-4 h-4 shrink-0 text-blue-400" />
+                    <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Google Docs</span>
+                  </span>
+                  <span
+                    className={`text-xs ${
+                      docsServiceToken
+                        ? 'text-emerald-300'
+                        : googleTokenExpired
+                          ? 'text-amber-300 font-semibold'
+                          : 'text-slate-400'
+                    } ${sidebarCollapsed ? 'lg:hidden' : ''}`}
+                  >
+                    {docsServiceToken ? 'Linked' : googleTokenExpired ? 'Reconnect' : 'Connect'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  title="Google Sheets"
+                  onClick={() => {
+                    setNavSection('sheets');
+                    setSelectedBusinessId(null);
+                    setMobileNavOpen(false);
+                  }}
+                  className={navLinkClass(navSection === 'sheets')}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <FileSpreadsheet className="w-4 h-4 shrink-0 text-emerald-400" />
+                    <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Google Sheets</span>
+                  </span>
+                  <span
+                    className={`text-xs ${
+                      sheetsServiceToken
+                        ? 'text-emerald-300'
+                        : googleTokenExpired
+                          ? 'text-amber-300 font-semibold'
+                          : 'text-slate-400'
+                    } ${sidebarCollapsed ? 'lg:hidden' : ''}`}
+                  >
+                    {sheetsServiceToken ? 'Linked' : googleTokenExpired ? 'Reconnect' : 'Connect'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  title="Gmail Inbox"
+                  onClick={() => {
+                    setNavSection('gmail');
+                    setSelectedBusinessId(null);
+                    setMobileNavOpen(false);
+                  }}
+                  className={navLinkClass(navSection === 'gmail')}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Mail className="w-4 h-4 shrink-0" />
+                    <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Gmail Inbox</span>
+                  </span>
+                  <span
+                    className={`text-xs ${
+                      gmailServiceToken
+                        ? 'text-emerald-300'
+                        : googleTokenExpired
+                          ? 'text-amber-300 font-semibold'
+                          : 'text-slate-400'
+                    } ${sidebarCollapsed ? 'lg:hidden' : ''}`}
+                  >
+                    {gmailServiceToken ? 'Linked' : googleTokenExpired ? 'Reconnect' : 'Connect'}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* 7. Settings */}
+            <div className="pt-2 border-t border-[#162944]">
+              <button
+                type="button"
+                onClick={() => toggleSidebarGroup('settings')}
+                aria-expanded={openSidebarGroups.settings}
+                className={`w-full flex items-center justify-between px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200 transition-colors ${
+                  sidebarCollapsed ? 'lg:hidden' : ''
+                }`}
+              >
+                <span>Settings</span>
+                {openSidebarGroups.settings ? (
+                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                )}
+              </button>
+              <div
+                className={`mt-1 space-y-1 ${
+                  openSidebarGroups.settings
+                    ? 'block'
+                    : sidebarCollapsed
+                      ? 'hidden lg:block'
+                      : 'hidden'
+                }`}
+              >
+                <button
+                  type="button"
+                  title="Notifications"
+                  onClick={() => {
+                    setNavSection('notifications');
+                    setSelectedBusinessId(null);
+                    setMobileNavOpen(false);
+                  }}
+                  className={navLinkClass(navSection === 'notifications')}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Bell className="w-4 h-4 shrink-0" />
+                    <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Notifications</span>
+                  </span>
+                  <span
+                    className={`text-xs font-mono tabular-nums text-slate-400 ${
+                      sidebarCollapsed ? 'lg:hidden' : ''
+                    }`}
+                  >
+                    {notifications.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  title="Automation Rules"
+                  onClick={() => {
+                    setNavSection('automation');
+                    setSelectedBusinessId(null);
+                    setMobileNavOpen(false);
+                  }}
+                  className={navLinkClass(navSection === 'automation')}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Settings className="w-4 h-4 shrink-0" />
+                    <span className={sidebarCollapsed ? 'lg:hidden' : ''}>
+                      Automation Rules
+                    </span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  title="Client Backups"
+                  onClick={() => {
+                    setNavSection('backups');
+                    setSelectedBusinessId(null);
+                    setMobileNavOpen(false);
+                  }}
+                  className={navLinkClass(navSection === 'backups')}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <ArchiveRestore className="w-4 h-4 shrink-0" />
+                    <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Backups</span>
+                  </span>
+                  {clientBackups.length > 0 && (
+                    <span
+                      className={`text-xs font-mono tabular-nums text-slate-400 ${
+                        sidebarCollapsed ? 'lg:hidden' : ''
+                      }`}
+                    >
+                      {clientBackups.length}
+                    </span>
+                  )}
+                </button>
+
+                {isSuperAdmin && (
+                  <button
+                    type="button"
+                    title="Super Admin Console"
+                    onClick={() => {
+                      setNavSection('super_admin');
+                      setSelectedBusinessId(null);
+                      setMobileNavOpen(false);
+                    }}
+                    className={navLinkClass(navSection === 'super_admin')}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <ShieldCheck className="w-4 h-4 shrink-0 text-blue-400" />
+                      <span className={sidebarCollapsed ? 'lg:hidden' : ''}>
+                        Super Admin
+                      </span>
+                    </span>
+                    {platformUsers.length > 0 && (
+                      <span
+                        className={`text-xs font-mono tabular-nums text-blue-300 ${
+                          sidebarCollapsed ? 'lg:hidden' : ''
+                        }`}
+                      >
+                        {platformUsers.length}
+                      </span>
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+          </nav>
         </div>
 
+        <InstallDesklinePrompt
+          variant="sidebar"
+          collapsed={sidebarCollapsed}
+          onCloseMobileDrawer={() => setMobileNavOpen(false)}
+        />
+
         <div
-          className={`p-3 border-t border-[#162944] flex items-center ${
+          className={`p-3 border-t border-[#162944] shrink-0 bg-[#0B192C] flex items-center ${
             sidebarCollapsed ? 'lg:justify-center' : 'justify-between'
           } justify-between gap-2`}
         >
@@ -5678,7 +6760,7 @@ export default function App() {
           </div>
         </header>
 
-        <main className="p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+        <main className="p-4 sm:p-6 pb-20 md:pb-6 max-w-7xl w-full mx-auto space-y-6">
           {/* Live Active Task Timer Bar */}
           {activeTimer && (
             <div className="bg-[#0F213B] text-white border border-blue-500/40 rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
@@ -5716,7 +6798,7 @@ export default function App() {
               <div className="flex items-start gap-2.5 min-w-0">
                 <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
-                  <span className="font-semibold">Google Workspace session disconnected.</span> For security, Gmail, Calendar, and Docs access tokens clear when you refresh the page. Reconnect when ready to sync.
+                  <span className="font-semibold">Google Workspace session disconnected.</span> For security, Gmail, Calendar, Docs, and Sheets access tokens clear when you refresh the page. Reconnect when ready to sync.
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
@@ -5769,6 +6851,7 @@ export default function App() {
             navSection !== 'va_assistants' &&
             navSection !== 'ecommerce' &&
             navSection !== 'docs' &&
+            navSection !== 'sheets' &&
             navSection !== 'gmail' &&
             navSection !== 'automation' &&
             navSection !== 'backups' && (
@@ -5945,32 +7028,40 @@ export default function App() {
               {/* Analytics Charts Grid (Dark-mode themed Recharts + Live Timer entries) */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <div className="lg:col-span-7 min-w-0">
-                  <WeeklyProductivityChart
-                    businesses={businesses}
-                    tasks={tasks}
-                    timeEntries={timeEntries}
-                    highlightedBusinessId={chartBizId}
-                    theme={theme}
-                    onSelectBusiness={(bizId) => {
-                      setChartBizId((prev) => (prev === bizId ? 'all' : bizId));
-                      setSelectedBusinessId(bizId);
-                      setNavSection('business');
-                      setBusinessTab('tasks');
-                    }}
-                  />
+                  <Suspense
+                    fallback={<LoadingFallback variant="chart" label="Loading productivity chart..." />}
+                  >
+                    <WeeklyProductivityChart
+                      businesses={businesses}
+                      tasks={tasks}
+                      timeEntries={timeEntries}
+                      highlightedBusinessId={chartBizId}
+                      theme={theme}
+                      onSelectBusiness={(bizId) => {
+                        setChartBizId((prev) => (prev === bizId ? 'all' : bizId));
+                        setSelectedBusinessId(bizId);
+                        setNavSection('business');
+                        setBusinessTab('tasks');
+                      }}
+                    />
+                  </Suspense>
                 </div>
                 <div className="lg:col-span-5 min-w-0">
-                  <TaskStatusChart
-                    tasks={tasks}
-                    businesses={businesses}
-                    selectedBizId={chartBizId}
-                    theme={theme}
-                    onSelectBizId={setChartBizId}
-                    onDrillDownStatus={(status) => {
-                      setStatusFilter(status);
-                      setNavSection('tasks');
-                    }}
-                  />
+                  <Suspense
+                    fallback={<LoadingFallback variant="chart" label="Loading task status chart..." />}
+                  >
+                    <TaskStatusChart
+                      tasks={tasks}
+                      businesses={businesses}
+                      selectedBizId={chartBizId}
+                      theme={theme}
+                      onSelectBizId={setChartBizId}
+                      onDrillDownStatus={(status) => {
+                        setStatusFilter(status);
+                        setNavSection('tasks');
+                      }}
+                    />
+                  </Suspense>
                 </div>
               </div>
 
@@ -6724,9 +7815,12 @@ export default function App() {
                           { id: 'appointments', label: 'Appointments' },
                           { id: 'payments', label: 'Payments' },
                           { id: 'messages', label: 'Messages & Delivery' },
+                          { id: 'departments', label: 'Departments' },
                           { id: 'social', label: 'Social Accounts' },
                           { id: 'ecommerce', label: 'Woo & Shopify' },
+                          { id: 'access', label: 'Access Checklist' },
                           { id: 'docs', label: 'Google Docs' },
+                          { id: 'sheets', label: 'Google Sheets' },
                           { id: 'gmail', label: 'Client Emails' },
                           { id: 'updates', label: 'Status Updates' },
                         ] as const
@@ -6807,28 +7901,30 @@ export default function App() {
                 )}
 
                 {businessTab === 'timeline' && (
-                  <TimelineMilestones
-                    milestones={scopedMilestones}
-                    tasks={tasks}
-                    activeTimer={activeTimer}
-                    timerNowMs={timerNowMs}
-                    timerSavingId={timerSavingId}
-                    onStartTimer={handleStartTaskTimer}
-                    onStopTimer={() => handleStopTaskTimer(true)}
-                    onAddMilestone={() => {
-                      setEditingMilestone(null);
-                      setMilestoneModalOpen(true);
-                    }}
-                    onEditMilestone={(ms) => {
-                      setEditingMilestone(ms);
-                      setMilestoneModalOpen(true);
-                    }}
-                    onTaskStatusChange={handleTaskStatusChange}
-                    onEditTask={(task) => {
-                      setEditingTask(task);
-                      setTaskModalOpen(true);
-                    }}
-                  />
+                  <Suspense fallback={<LoadingFallback label="Loading timelines..." />}>
+                    <TimelineMilestones
+                      milestones={scopedMilestones}
+                      tasks={tasks}
+                      activeTimer={activeTimer}
+                      timerNowMs={timerNowMs}
+                      timerSavingId={timerSavingId}
+                      onStartTimer={handleStartTaskTimer}
+                      onStopTimer={() => handleStopTaskTimer(true)}
+                      onAddMilestone={() => {
+                        setEditingMilestone(null);
+                        setMilestoneModalOpen(true);
+                      }}
+                      onEditMilestone={(ms) => {
+                        setEditingMilestone(ms);
+                        setMilestoneModalOpen(true);
+                      }}
+                      onTaskStatusChange={handleTaskStatusChange}
+                      onEditTask={(task) => {
+                        setEditingTask(task);
+                        setTaskModalOpen(true);
+                      }}
+                    />
+                  </Suspense>
                 )}
 
                 {businessTab === 'needs' && (
@@ -6845,234 +7941,337 @@ export default function App() {
                 )}
 
                 {businessTab === 'calendar' && (
-                  <CalendarView
-                    mode="va"
-                    appointments={scopedAppointments}
-                    tasks={tasks.filter((t) => t.businessId === activeBusiness.id)}
-                    milestones={scopedMilestones}
-                    businesses={businesses}
-                    accessToken={calendarServiceToken}
-                    tokenExpired={googleTokenExpired}
-                    refreshKey={calendarRefreshKey}
-                    onConnectGoogle={async () => {
-                      await handleConnectGoogleWorkspace('calendar');
-                    }}
-                    onTokenExpired={() => {
-                      clearCachedAccessToken('calendar');
-                      const remaining = getGrantedWorkspaceServices();
-                      setGrantedServices(remaining);
-                      if (remaining.length === 0) setGmailToken(null);
-                      setGoogleTokenExpired(true);
-                    }}
-                    onRequestCalendarAction={(action) =>
-                      setPendingCalendarAction(action)
-                    }
-                    onQuickCreateAppointment={(dateStr) =>
-                      setCalendarQuickApptDate(dateStr)
-                    }
-                    onQuickCreateTask={(dateStr) => {
-                      setEditingTask(null);
-                      setConvertingNeed(null);
-                      setCalendarQuickTaskDate(dateStr);
-                      setTaskModalOpen(true);
-                    }}
-                    onConfirmAppointment={(appt) =>
-                      handleUpdateAppointment(appt, { status: 'Confirmed' })
-                    }
-                    onEditTask={(task) => {
-                      setEditingTask(task);
-                      setTaskModalOpen(true);
-                    }}
-                  />
+                  <Suspense fallback={<LoadingFallback label="Loading calendar..." />}>
+                    <CalendarView
+                      mode="va"
+                      appointments={scopedAppointments}
+                      tasks={tasks.filter((t) => t.businessId === activeBusiness.id)}
+                      milestones={scopedMilestones}
+                      businesses={businesses}
+                      accessToken={calendarServiceToken}
+                      tokenExpired={googleTokenExpired}
+                      refreshKey={calendarRefreshKey}
+                      onConnectGoogle={async () => {
+                        await handleConnectGoogleWorkspace('calendar');
+                      }}
+                      onTokenExpired={() => {
+                        clearCachedAccessToken('calendar');
+                        const remaining = getGrantedWorkspaceServices();
+                        setGrantedServices(remaining);
+                        if (remaining.length === 0) setGmailToken(null);
+                        setGoogleTokenExpired(true);
+                      }}
+                      onRequestCalendarAction={(action) =>
+                        setPendingCalendarAction(action)
+                      }
+                      onQuickCreateAppointment={(dateStr) =>
+                        setCalendarQuickApptDate(dateStr)
+                      }
+                      onQuickCreateTask={(dateStr) => {
+                        setEditingTask(null);
+                        setConvertingNeed(null);
+                        setCalendarQuickTaskDate(dateStr);
+                        setTaskModalOpen(true);
+                      }}
+                      onConfirmAppointment={(appt) =>
+                        handleUpdateAppointment(appt, { status: 'Confirmed' })
+                      }
+                      onEditTask={(task) => {
+                        setEditingTask(task);
+                        setTaskModalOpen(true);
+                      }}
+                    />
+                  </Suspense>
                 )}
 
                 {businessTab === 'appointments' && (
-                  <AppointmentsView
-                    appointments={scopedAppointments}
-                    businesses={businesses}
-                    defaultBusinessId={activeBusiness.id}
-                    onCreateAppointment={handleCreateAppointment}
-                    onUpdateAppointment={handleUpdateAppointment}
-                    onDeleteAppointment={handleDeleteAppointment}
-                  />
+                  <Suspense fallback={<LoadingFallback label="Loading appointments..." />}>
+                    <AppointmentsView
+                      appointments={scopedAppointments}
+                      businesses={businesses}
+                      defaultBusinessId={activeBusiness.id}
+                      onCreateAppointment={handleCreateAppointment}
+                      onUpdateAppointment={handleUpdateAppointment}
+                      onDeleteAppointment={handleDeleteAppointment}
+                    />
+                  </Suspense>
                 )}
 
                 {businessTab === 'payments' && (
-                  <PaymentsView
-                    payments={scopedPayments}
-                    businesses={businesses}
-                    services={services}
-                    defaultBusinessId={activeBusiness.id}
-                    onCreatePayment={handleCreatePayment}
-                    onUpdatePaymentStatus={handleUpdatePaymentStatus}
-                  />
+                  <Suspense fallback={<LoadingFallback label="Loading payments..." />}>
+                    <PaymentsView
+                      payments={scopedPayments}
+                      businesses={businesses}
+                      services={services}
+                      defaultBusinessId={activeBusiness.id}
+                      onCreatePayment={handleCreatePayment}
+                      onUpdatePaymentStatus={handleUpdatePaymentStatus}
+                    />
+                  </Suspense>
                 )}
 
                 {businessTab === 'messages' && (
-                  <ClientMessagesView
-                    mode="va"
-                    businesses={businesses}
-                    selectedBusinessId={activeBusiness.id}
-                    messages={messages}
-                    tasks={tasks}
-                    onSendMessage={handleSendMessage}
-                    onMarkRead={handleMarkMessageRead}
-                    onEmailClient={(biz, body, attachmentUrl) => {
-                      setPendingGmailNotificationId(null);
-                      setPendingGmailAction({
-                        actionType: 'send_email',
-                        to: biz.clientEmail,
-                        subject: `Update for ${biz.name}`,
-                        body: `${body}${attachmentUrl ? `\n\nLink: ${attachmentUrl}` : ''}`,
-                        contextLabel: `Send message to ${biz.clientName} (${biz.clientEmail}) via Gmail.`,
-                      });
-                    }}
-                  />
+                  <Suspense fallback={<LoadingFallback label="Loading messages..." />}>
+                    <ClientMessagesView
+                      mode="va"
+                      businesses={businesses}
+                      selectedBusinessId={activeBusiness.id}
+                      messages={messages}
+                      tasks={tasks}
+                      onSendMessage={handleSendMessage}
+                      onMarkRead={handleMarkMessageRead}
+                      onEmailClient={(biz, body, attachmentUrl) => {
+                        setPendingGmailNotificationId(null);
+                        setPendingGmailAction({
+                          actionType: 'send_email',
+                          to: biz.clientEmail,
+                          subject: `Update for ${biz.name}`,
+                          body: `${body}${attachmentUrl ? `\n\nLink: ${attachmentUrl}` : ''}`,
+                          contextLabel: `Send message to ${biz.clientName} (${biz.clientEmail}) via Gmail.`,
+                        });
+                      }}
+                    />
+                  </Suspense>
+                )}
+
+                {businessTab === 'departments' && (
+                  <Suspense fallback={<LoadingFallback label="Loading VA services..." />}>
+                    <VaAssistantsHubView
+                      businesses={businesses}
+                      workItems={vaWorkItems}
+                      lockedBusinessId={activeBusiness.id}
+                      onSaveWorkItem={handleSaveVaWorkItem}
+                      onUpdateStatus={handleUpdateVaWorkItemStatus}
+                      onDeleteWorkItem={handleDeleteVaWorkItem}
+                      onConvertToTask={(item) => {
+                        setEditingTask(null);
+                        setConvertingNeed(null);
+                        setEmailTaskPrefill({
+                          businessId: item.businessId,
+                          title: sanitizeText(item.title, BLUEPRINT_LIMITS.titleMax),
+                          details: sanitizeText(
+                            `Tool: ${item.deliverableTool}${item.notes ? `\n\n${item.notes}` : ''}`,
+                            BLUEPRINT_LIMITS.descriptionMax
+                          ),
+                        });
+                        setTaskModalOpen(true);
+                      }}
+                      onNavigateTool={(section) => {
+                        setSelectedBusinessId(activeBusiness.id);
+                        setNavSection(section);
+                      }}
+                      onOpenWorkspaceTab={(tab) => setBusinessTab(tab)}
+                    />
+                  </Suspense>
                 )}
 
                 {businessTab === 'gmail' && (
-                  <GmailInboxView
-                    key={`biz_gmail_${activeBusiness.id}_${gmailRefreshKey}`}
-                    accessToken={gmailServiceToken}
-                    tokenExpired={googleTokenExpired}
-                    businesses={businesses}
-                    scopedBusiness={activeBusiness}
-                    onConnectGmail={async () => {
-                      await handleConnectGoogleWorkspace('gmail');
-                    }}
-                    onTokenExpired={() => {
-                      clearCachedAccessToken('gmail');
-                      const remaining = getGrantedWorkspaceServices();
-                      setGrantedServices(remaining);
-                      if (remaining.length === 0) setGmailToken(null);
-                      setGoogleTokenExpired(true);
-                    }}
-                    onRequestGmailAction={(action) => {
-                      setPendingGmailNotificationId(null);
-                      setPendingGmailAction(action);
-                    }}
-                    onCreateTaskFromEmail={(msg: GmailMessageSummary, bizId?: string) => {
-                      setEditingTask(null);
-                      setConvertingNeed(null);
-                      setEmailTaskPrefill({
-                        businessId: bizId || activeBusiness.id,
-                        title: sanitizeText(msg.subject, BLUEPRINT_LIMITS.titleMax),
-                        details: sanitizeText(
-                          `From: ${msg.from}\n\n${msg.bodyText || msg.snippet}`,
-                          BLUEPRINT_LIMITS.descriptionMax
-                        ),
-                      });
-                      setTaskModalOpen(true);
-                    }}
-                    onCreateNeedFromEmail={(msg: GmailMessageSummary, bizId?: string) => {
-                      setEmailNeedPrefill({
-                        businessId: bizId || activeBusiness.id,
-                        title: sanitizeText(msg.subject, BLUEPRINT_LIMITS.titleMax),
-                        details: sanitizeText(
-                          `From: ${msg.from}\n\n${msg.bodyText || msg.snippet}`,
-                          BLUEPRINT_LIMITS.descriptionMax
-                        ),
-                      });
-                      setNeedModalOpen(true);
-                    }}
-                  />
+                  <Suspense fallback={<LoadingFallback label="Loading Gmail inbox..." />}>
+                    <GmailInboxView
+                      key={`biz_gmail_${activeBusiness.id}_${gmailRefreshKey}`}
+                      accessToken={gmailServiceToken}
+                      tokenExpired={googleTokenExpired}
+                      businesses={businesses}
+                      scopedBusiness={activeBusiness}
+                      onConnectGmail={async () => {
+                        await handleConnectGoogleWorkspace('gmail');
+                      }}
+                      onTokenExpired={() => {
+                        clearCachedAccessToken('gmail');
+                        const remaining = getGrantedWorkspaceServices();
+                        setGrantedServices(remaining);
+                        if (remaining.length === 0) setGmailToken(null);
+                        setGoogleTokenExpired(true);
+                      }}
+                      onRequestGmailAction={(action) => {
+                        setPendingGmailNotificationId(null);
+                        setPendingGmailAction(action);
+                      }}
+                      onCreateTaskFromEmail={(msg: GmailMessageSummary, bizId?: string) => {
+                        setEditingTask(null);
+                        setConvertingNeed(null);
+                        setEmailTaskPrefill({
+                          businessId: bizId || activeBusiness.id,
+                          title: sanitizeText(msg.subject, BLUEPRINT_LIMITS.titleMax),
+                          details: sanitizeText(
+                            `From: ${msg.from}\n\n${msg.bodyText || msg.snippet}`,
+                            BLUEPRINT_LIMITS.descriptionMax
+                          ),
+                        });
+                        setTaskModalOpen(true);
+                      }}
+                      onCreateNeedFromEmail={(msg: GmailMessageSummary, bizId?: string) => {
+                        setEmailNeedPrefill({
+                          businessId: bizId || activeBusiness.id,
+                          title: sanitizeText(msg.subject, BLUEPRINT_LIMITS.titleMax),
+                          details: sanitizeText(
+                            `From: ${msg.from}\n\n${msg.bodyText || msg.snippet}`,
+                            BLUEPRINT_LIMITS.descriptionMax
+                          ),
+                        });
+                        setNeedModalOpen(true);
+                      }}
+                    />
+                  </Suspense>
                 )}
 
                 {businessTab === 'social' && (
-                  <SocialAccountsView
-                    accounts={socialAccounts}
-                    businesses={businesses}
-                    lockedBusinessId={activeBusiness.id}
-                    onSaveAccount={handleSaveSocialAccount}
-                    onUpdateStatus={handleUpdateSocialAccountStatus}
-                    onDeleteAccount={handleDeleteSocialAccount}
-                    onCreateContentTask={(acc) => {
-                      setEditingTask(null);
-                      setConvertingNeed(null);
-                      setEmailTaskPrefill({
-                        businessId: acc.businessId,
-                        title: sanitizeText(
-                          `${acc.platform} (${acc.handle}) Content & Management`,
-                          BLUEPRINT_LIMITS.titleMax
-                        ),
-                        details: sanitizeText(
-                          `Platform: ${acc.platform}\nHandle: ${acc.handle}${
-                            acc.postingCadence ? `\nCadence: ${acc.postingCadence}` : ''
-                          }${acc.contentPillars ? `\nPillars: ${acc.contentPillars}` : ''}`,
-                          BLUEPRINT_LIMITS.descriptionMax
-                        ),
-                      });
-                      setTaskModalOpen(true);
-                    }}
-                  />
+                  <Suspense fallback={<LoadingFallback label="Loading social accounts..." />}>
+                    <SocialAccountsView
+                      accounts={socialAccounts}
+                      businesses={businesses}
+                      lockedBusinessId={activeBusiness.id}
+                      onSaveAccount={handleSaveSocialAccount}
+                      onUpdateStatus={handleUpdateSocialAccountStatus}
+                      onDeleteAccount={handleDeleteSocialAccount}
+                      onCreateContentTask={(acc) => {
+                        setEditingTask(null);
+                        setConvertingNeed(null);
+                        setEmailTaskPrefill({
+                          businessId: acc.businessId,
+                          title: sanitizeText(
+                            `${acc.platform} (${acc.handle}) Content & Management`,
+                            BLUEPRINT_LIMITS.titleMax
+                          ),
+                          details: sanitizeText(
+                            `Platform: ${acc.platform}\nHandle: ${acc.handle}${
+                              acc.postingCadence ? `\nCadence: ${acc.postingCadence}` : ''
+                            }${acc.contentPillars ? `\nPillars: ${acc.contentPillars}` : ''}`,
+                            BLUEPRINT_LIMITS.descriptionMax
+                          ),
+                        });
+                        setTaskModalOpen(true);
+                      }}
+                    />
+                  </Suspense>
                 )}
 
                 {businessTab === 'ecommerce' && (
-                  <EcommerceStoresView
-                    businesses={businesses}
-                    stores={ecommerceStores}
-                    lockedBusinessId={activeBusiness.id}
-                    onSaveStore={handleSaveEcommerceStore}
-                    onDeleteStore={handleDeleteEcommerceStore}
-                    onCreateStoreTask={(store) => {
-                      setEditingTask(null);
-                      setConvertingNeed(null);
-                      setEmailTaskPrefill({
-                        businessId: store.businessId,
-                        title: sanitizeText(
-                          `${store.platform === 'shopify' ? 'Shopify' : 'WooCommerce'}: ${store.storeName}`,
-                          BLUEPRINT_LIMITS.titleMax
-                        ),
-                        details: sanitizeText(
-                          `Store URL: ${store.storeUrl}${
-                            store.lastSyncSummary
-                              ? `\nLast Sync: ${store.lastSyncSummary}`
-                              : ''
-                          }${store.notes ? `\nNotes: ${store.notes}` : ''}`,
-                          BLUEPRINT_LIMITS.descriptionMax
-                        ),
-                      });
-                      setTaskModalOpen(true);
-                    }}
-                  />
+                  <Suspense fallback={<LoadingFallback label="Loading stores..." />}>
+                    <EcommerceStoresView
+                      businesses={businesses}
+                      stores={ecommerceStores}
+                      lockedBusinessId={activeBusiness.id}
+                      onSaveStore={handleSaveEcommerceStore}
+                      onDeleteStore={handleDeleteEcommerceStore}
+                      onCreateStoreTask={(store) => {
+                        setEditingTask(null);
+                        setConvertingNeed(null);
+                        setEmailTaskPrefill({
+                          businessId: store.businessId,
+                          title: sanitizeText(
+                            `${store.platform === 'shopify' ? 'Shopify' : 'WooCommerce'}: ${store.storeName}`,
+                            BLUEPRINT_LIMITS.titleMax
+                          ),
+                          details: sanitizeText(
+                            `Store URL: ${store.storeUrl}${
+                              store.lastSyncSummary
+                                ? `\nLast Sync: ${store.lastSyncSummary}`
+                                : ''
+                            }${store.notes ? `\nNotes: ${store.notes}` : ''}`,
+                            BLUEPRINT_LIMITS.descriptionMax
+                          ),
+                        });
+                        setTaskModalOpen(true);
+                      }}
+                    />
+                  </Suspense>
                 )}
 
                 {businessTab === 'docs' && (
-                  <GoogleDocsView
-                    accessToken={docsServiceToken}
-                    tokenExpired={googleTokenExpired}
-                    businesses={businesses}
-                    scopedBusiness={activeBusiness}
-                    refreshKey={docsRefreshKey}
-                    onConnectGoogle={async () => {
-                      await handleConnectGoogleWorkspace('docs');
-                    }}
-                    onTokenExpired={() => {
-                      clearCachedAccessToken('docs');
-                      const remaining = getGrantedWorkspaceServices();
-                      setGrantedServices(remaining);
-                      if (remaining.length === 0) setGmailToken(null);
-                      setGoogleTokenExpired(true);
-                    }}
-                    onRequestDocsAction={(action) => setPendingDocsAction(action)}
-                    onCreateTaskFromDoc={(docItem: GoogleDocDetail, bizId?: string) => {
-                      setEditingTask(null);
-                      setConvertingNeed(null);
-                      setEmailTaskPrefill({
-                        businessId: bizId || activeBusiness.id,
-                        title: sanitizeText(
-                          `Review Doc: ${docItem.title}`,
-                          BLUEPRINT_LIMITS.titleMax
-                        ),
-                        details: sanitizeText(
-                          `Google Doc: ${docItem.webViewLink}\n\n${docItem.bodyText.slice(0, 1200)}`,
-                          BLUEPRINT_LIMITS.descriptionMax
-                        ),
-                      });
-                      setTaskModalOpen(true);
-                    }}
-                    onShareDocToClientPortal={handleSendMessage}
-                  />
+                  <Suspense fallback={<LoadingFallback label="Loading Google Docs..." />}>
+                    <GoogleDocsView
+                      accessToken={docsServiceToken}
+                      tokenExpired={googleTokenExpired}
+                      businesses={businesses}
+                      scopedBusiness={activeBusiness}
+                      refreshKey={docsRefreshKey}
+                      onConnectGoogle={async () => {
+                        await handleConnectGoogleWorkspace('docs');
+                      }}
+                      onTokenExpired={() => {
+                        clearCachedAccessToken('docs');
+                        const remaining = getGrantedWorkspaceServices();
+                        setGrantedServices(remaining);
+                        if (remaining.length === 0) setGmailToken(null);
+                        setGoogleTokenExpired(true);
+                      }}
+                      onRequestDocsAction={(action) => setPendingDocsAction(action)}
+                      onCreateTaskFromDoc={(docItem: GoogleDocDetail, bizId?: string) => {
+                        setEditingTask(null);
+                        setConvertingNeed(null);
+                        setEmailTaskPrefill({
+                          businessId: bizId || activeBusiness.id,
+                          title: sanitizeText(
+                            `Review Doc: ${docItem.title}`,
+                            BLUEPRINT_LIMITS.titleMax
+                          ),
+                          details: sanitizeText(
+                            `Google Doc: ${docItem.webViewLink}\n\n${docItem.bodyText.slice(0, 1200)}`,
+                            BLUEPRINT_LIMITS.descriptionMax
+                          ),
+                        });
+                        setTaskModalOpen(true);
+                      }}
+                      onShareDocToClientPortal={handleSendMessage}
+                    />
+                  </Suspense>
+                )}
+
+                {businessTab === 'sheets' && (
+                  <Suspense fallback={<LoadingFallback label="Loading Google Sheets..." />}>
+                    <GoogleSheetsView
+                      accessToken={sheetsServiceToken}
+                      tokenExpired={googleTokenExpired}
+                      businesses={businesses}
+                      scopedBusiness={activeBusiness}
+                      refreshKey={sheetsRefreshKey}
+                      onConnectGoogle={async () => {
+                        await handleConnectGoogleWorkspace('sheets');
+                      }}
+                      onTokenExpired={() => {
+                        clearCachedAccessToken('sheets');
+                        const remaining = getGrantedWorkspaceServices();
+                        setGrantedServices(remaining);
+                        if (remaining.length === 0) setGmailToken(null);
+                        setGoogleTokenExpired(true);
+                      }}
+                      onRequestSheetsAction={(action) =>
+                        setPendingSheetsAction(action)
+                      }
+                      onCreateTaskFromSheet={(
+                        sheetItem: GoogleSheetDetail,
+                        bizId?: string
+                      ) => {
+                        setEditingTask(null);
+                        setConvertingNeed(null);
+                        setEmailTaskPrefill({
+                          businessId: bizId || activeBusiness.id,
+                          title: sanitizeText(
+                            `Review Sheet: ${sheetItem.title}`,
+                            BLUEPRINT_LIMITS.titleMax
+                          ),
+                          details: sanitizeText(
+                            `Google Sheet: ${sheetItem.webViewLink}\nTab: ${sheetItem.activeTabTitle || 'Overview'}`,
+                            BLUEPRINT_LIMITS.descriptionMax
+                          ),
+                        });
+                        setTaskModalOpen(true);
+                      }}
+                      onShareSheetToClientPortal={handleSendMessage}
+                    />
+                  </Suspense>
+                )}
+
+                {businessTab === 'access' && (
+                  <Suspense fallback={<LoadingFallback label="Loading access checklist..." />}>
+                    <AccessChecklistView
+                      business={activeBusiness}
+                      items={accessChecklistItems}
+                      onSaveItem={handleSaveAccessChecklistItem}
+                      onDeleteItem={handleDeleteAccessChecklistItem}
+                    />
+                  </Suspense>
                 )}
 
                 {businessTab === 'updates' && (
@@ -7119,28 +8318,30 @@ export default function App() {
 
           {/* ALL MILESTONES & TIMELINES SECTION */}
           {!dataLoading && businesses.length > 0 && navSection === 'milestones' && (
-            <TimelineMilestones
-              milestones={milestones}
-              tasks={tasks}
-              activeTimer={activeTimer}
-              timerNowMs={timerNowMs}
-              timerSavingId={timerSavingId}
-              onStartTimer={handleStartTaskTimer}
-              onStopTimer={() => handleStopTaskTimer(true)}
-              onAddMilestone={() => {
-                setEditingMilestone(null);
-                setMilestoneModalOpen(true);
-              }}
-              onEditMilestone={(ms) => {
-                setEditingMilestone(ms);
-                setMilestoneModalOpen(true);
-              }}
-              onTaskStatusChange={handleTaskStatusChange}
-              onEditTask={(task) => {
-                setEditingTask(task);
-                setTaskModalOpen(true);
-              }}
-            />
+            <Suspense fallback={<LoadingFallback label="Loading timelines..." />}>
+              <TimelineMilestones
+                milestones={milestones}
+                tasks={tasks}
+                activeTimer={activeTimer}
+                timerNowMs={timerNowMs}
+                timerSavingId={timerSavingId}
+                onStartTimer={handleStartTaskTimer}
+                onStopTimer={() => handleStopTaskTimer(true)}
+                onAddMilestone={() => {
+                  setEditingMilestone(null);
+                  setMilestoneModalOpen(true);
+                }}
+                onEditMilestone={(ms) => {
+                  setEditingMilestone(ms);
+                  setMilestoneModalOpen(true);
+                }}
+                onTaskStatusChange={handleTaskStatusChange}
+                onEditTask={(task) => {
+                  setEditingTask(task);
+                  setTaskModalOpen(true);
+                }}
+              />
+            </Suspense>
           )}
 
           {/* ALL CLIENT NEEDS SECTION */}
@@ -7159,352 +8360,423 @@ export default function App() {
 
           {/* MASTER CALENDAR SECTION */}
           {!dataLoading && navSection === 'calendar' && (
-            <CalendarView
-              mode="va"
-              appointments={appointments}
-              tasks={tasks}
-              milestones={milestones}
-              businesses={businesses}
-              accessToken={calendarServiceToken}
-              tokenExpired={googleTokenExpired}
-              refreshKey={calendarRefreshKey}
-              onConnectGoogle={async () => {
-                await handleConnectGoogleWorkspace('calendar');
-              }}
-              onTokenExpired={() => {
-                clearCachedAccessToken('calendar');
-                const remaining = getGrantedWorkspaceServices();
-                setGrantedServices(remaining);
-                if (remaining.length === 0) setGmailToken(null);
-                setGoogleTokenExpired(true);
-              }}
-              onRequestCalendarAction={(action) =>
-                setPendingCalendarAction(action)
-              }
-              onQuickCreateAppointment={
-                businesses.length > 0
-                  ? (dateStr) => setCalendarQuickApptDate(dateStr)
-                  : undefined
-              }
-              onQuickCreateTask={
-                businesses.length > 0
-                  ? (dateStr) => {
-                      setEditingTask(null);
-                      setConvertingNeed(null);
-                      setCalendarQuickTaskDate(dateStr);
-                      setTaskModalOpen(true);
-                    }
-                  : undefined
-              }
-              onConfirmAppointment={(appt) =>
-                handleUpdateAppointment(appt, { status: 'Confirmed' })
-              }
-              onEditTask={(task) => {
-                setEditingTask(task);
-                setTaskModalOpen(true);
-              }}
-            />
+            <Suspense fallback={<LoadingFallback label="Loading calendar..." />}>
+              <CalendarView
+                mode="va"
+                appointments={appointments}
+                tasks={tasks}
+                milestones={milestones}
+                businesses={businesses}
+                accessToken={calendarServiceToken}
+                tokenExpired={googleTokenExpired}
+                refreshKey={calendarRefreshKey}
+                onConnectGoogle={async () => {
+                  await handleConnectGoogleWorkspace('calendar');
+                }}
+                onTokenExpired={() => {
+                  clearCachedAccessToken('calendar');
+                  const remaining = getGrantedWorkspaceServices();
+                  setGrantedServices(remaining);
+                  if (remaining.length === 0) setGmailToken(null);
+                  setGoogleTokenExpired(true);
+                }}
+                onRequestCalendarAction={(action) =>
+                  setPendingCalendarAction(action)
+                }
+                onQuickCreateAppointment={
+                  businesses.length > 0
+                    ? (dateStr) => setCalendarQuickApptDate(dateStr)
+                    : undefined
+                }
+                onQuickCreateTask={
+                  businesses.length > 0
+                    ? (dateStr) => {
+                        setEditingTask(null);
+                        setConvertingNeed(null);
+                        setCalendarQuickTaskDate(dateStr);
+                        setTaskModalOpen(true);
+                      }
+                    : undefined
+                }
+                onConfirmAppointment={(appt) =>
+                  handleUpdateAppointment(appt, { status: 'Confirmed' })
+                }
+                onEditTask={(task) => {
+                  setEditingTask(task);
+                  setTaskModalOpen(true);
+                }}
+              />
+            </Suspense>
           )}
 
           {/* APPOINTMENTS SECTION */}
           {!dataLoading && businesses.length > 0 && navSection === 'appointments' && (
-            <AppointmentsView
-              appointments={appointments}
-              businesses={businesses}
-              onCreateAppointment={handleCreateAppointment}
-              onUpdateAppointment={handleUpdateAppointment}
-              onDeleteAppointment={handleDeleteAppointment}
-            />
+            <Suspense fallback={<LoadingFallback label="Loading appointments..." />}>
+              <AppointmentsView
+                appointments={appointments}
+                businesses={businesses}
+                onCreateAppointment={handleCreateAppointment}
+                onUpdateAppointment={handleUpdateAppointment}
+                onDeleteAppointment={handleDeleteAppointment}
+              />
+            </Suspense>
           )}
 
           {/* SERVICES & PACKAGES SECTION */}
           {!dataLoading && navSection === 'services' && (
-            <ServicesView
-              services={services}
-              onSeedDefaults={handleSeedDefaultServices}
-              onSaveService={handleSaveService}
-              onDeleteService={handleDeleteService}
-            />
+            <Suspense fallback={<LoadingFallback label="Loading services..." />}>
+              <ServicesView
+                services={services}
+                userEmailByUid={userEmailByUid}
+                onSeedDefaults={handleSeedDefaultServices}
+                onSaveService={handleSaveService}
+                onArchiveService={handleArchiveService}
+                onDeleteService={handleDeleteService}
+              />
+            </Suspense>
           )}
 
           {/* PAYMENTS & SUBSCRIPTIONS SECTION */}
           {!dataLoading && businesses.length > 0 && navSection === 'payments' && (
-            <PaymentsView
-              payments={payments}
-              businesses={businesses}
-              services={services}
-              onCreatePayment={handleCreatePayment}
-              onUpdatePaymentStatus={handleUpdatePaymentStatus}
-            />
+            <Suspense fallback={<LoadingFallback label="Loading payments..." />}>
+              <PaymentsView
+                payments={payments}
+                businesses={businesses}
+                services={services}
+                onCreatePayment={handleCreatePayment}
+                onUpdatePaymentStatus={handleUpdatePaymentStatus}
+              />
+            </Suspense>
           )}
 
           {/* CLIENT MESSAGES & DELIVERABLES SECTION */}
           {!dataLoading && navSection === 'messages' && (
-            <ClientMessagesView
-              mode="va"
-              businesses={businesses}
-              messages={messages}
-              tasks={tasks}
-              onSendMessage={handleSendMessage}
-              onMarkRead={handleMarkMessageRead}
-              onEmailClient={(biz, body, attachmentUrl) => {
-                setPendingGmailNotificationId(null);
-                setPendingGmailAction({
-                  actionType: 'send_email',
-                  to: biz.clientEmail,
-                  subject: `Update for ${biz.name}`,
-                  body: `${body}${attachmentUrl ? `\n\nLink: ${attachmentUrl}` : ''}`,
-                  contextLabel: `Send message to ${biz.clientName} (${biz.clientEmail}) via Gmail.`,
-                });
-              }}
-            />
+            <Suspense fallback={<LoadingFallback label="Loading messages..." />}>
+              <ClientMessagesView
+                mode="va"
+                businesses={businesses}
+                messages={messages}
+                tasks={tasks}
+                onSendMessage={handleSendMessage}
+                onMarkRead={handleMarkMessageRead}
+                onEmailClient={(biz, body, attachmentUrl) => {
+                  setPendingGmailNotificationId(null);
+                  setPendingGmailAction({
+                    actionType: 'send_email',
+                    to: biz.clientEmail,
+                    subject: `Update for ${biz.name}`,
+                    body: `${body}${attachmentUrl ? `\n\nLink: ${attachmentUrl}` : ''}`,
+                    contextLabel: `Send message to ${biz.clientName} (${biz.clientEmail}) via Gmail.`,
+                  });
+                }}
+              />
+            </Suspense>
           )}
 
           {/* WHATSAPP MESSAGING HUB */}
           {!dataLoading && navSection === 'whatsapp' && (
-            <WhatsAppView
-              businesses={businesses}
-              tasks={tasks}
-              appointments={appointments}
-              payments={payments}
-              userProfile={userProfile}
-              vaDisplayName={user.displayName || 'Deskline Assistant'}
-              selectedBusinessId={selectedBusinessId}
-              onOpenMyContact={() => setMyContactModalOpen(true)}
-              onUpdateBusinessWhatsapp={handleUpdateBusinessWhatsapp}
-              onLogToClientMessages={handleSendMessage}
-            />
+            <Suspense fallback={<LoadingFallback label="Loading WhatsApp..." />}>
+              <WhatsAppView
+                businesses={businesses}
+                tasks={tasks}
+                appointments={appointments}
+                payments={payments}
+                userProfile={userProfile}
+                vaDisplayName={user.displayName || 'Deskline Assistant'}
+                selectedBusinessId={selectedBusinessId}
+                onOpenMyContact={() => setMyContactModalOpen(true)}
+                onUpdateBusinessWhatsapp={handleUpdateBusinessWhatsapp}
+                onLogToClientMessages={handleSendMessage}
+              />
+            </Suspense>
           )}
 
           {/* METRICOOL CLIENT MANAGEMENT HUB */}
           {!dataLoading && navSection === 'metricool' && (
-            <MetricoolView
-              businesses={businesses}
-              socialAccounts={socialAccounts}
-              tasks={tasks}
-              payments={payments}
-              selectedBusinessId={selectedBusinessId}
-              todayStr={todayStr}
-              onUpdateBusinessMetricool={handleUpdateBusinessMetricool}
-              onOpenBusinessWorkspace={(bizId) => {
-                setSelectedBusinessId(bizId);
-                setNavSection('business');
-                setBusinessTab('tasks');
-              }}
-              onOpenSocialAccounts={(bizId) => {
-                if (bizId) {
-                  setSelectedBusinessId(bizId);
-                  setNavSection('business');
-                  setBusinessTab('social');
-                } else {
-                  setSelectedBusinessId(null);
-                  setNavSection('social');
-                }
-              }}
-              onEditClient={(biz) => setEditingClientDetails(biz)}
-              onCreateSocialTask={(bizId) => {
-                setEditingTask(null);
-                setConvertingNeed(null);
-                setEmailTaskPrefill({
-                  businessId: bizId,
-                  title: 'Metricool Social Content & Analytics Update',
-                  details:
-                    'Review Metricool planner schedule, engagement trends, and monthly report.',
-                });
-                setTaskModalOpen(true);
-              }}
-              onOpenWhatsapp={(bizId) => {
-                setSelectedBusinessId(bizId);
-                setNavSection('whatsapp');
-              }}
-              onDrillDownTaskStatus={(bizId, status) => {
-                setStatusFilter(status);
-                if (bizId !== 'all') {
+            <Suspense fallback={<LoadingFallback label="Loading Metricool..." />}>
+              <MetricoolView
+                businesses={businesses}
+                socialAccounts={socialAccounts}
+                tasks={tasks}
+                payments={payments}
+                selectedBusinessId={selectedBusinessId}
+                todayStr={todayStr}
+                onUpdateBusinessMetricool={handleUpdateBusinessMetricool}
+                onOpenBusinessWorkspace={(bizId) => {
                   setSelectedBusinessId(bizId);
                   setNavSection('business');
                   setBusinessTab('tasks');
-                } else {
-                  setSelectedBusinessId(null);
-                  setNavSection('tasks');
-                }
-              }}
-            />
+                }}
+                onOpenSocialAccounts={(bizId) => {
+                  if (bizId) {
+                    setSelectedBusinessId(bizId);
+                    setNavSection('business');
+                    setBusinessTab('social');
+                  } else {
+                    setSelectedBusinessId(null);
+                    setNavSection('social');
+                  }
+                }}
+                onEditClient={(biz) => setEditingClientDetails(biz)}
+                onCreateSocialTask={(bizId) => {
+                  setEditingTask(null);
+                  setConvertingNeed(null);
+                  setEmailTaskPrefill({
+                    businessId: bizId,
+                    title: 'Metricool Social Content & Analytics Update',
+                    details:
+                      'Review Metricool planner schedule, engagement trends, and monthly report.',
+                  });
+                  setTaskModalOpen(true);
+                }}
+                onOpenWhatsapp={(bizId) => {
+                  setSelectedBusinessId(bizId);
+                  setNavSection('whatsapp');
+                }}
+                onDrillDownTaskStatus={(bizId, status) => {
+                  setStatusFilter(status);
+                  if (bizId !== 'all') {
+                    setSelectedBusinessId(bizId);
+                    setNavSection('business');
+                    setBusinessTab('tasks');
+                  } else {
+                    setSelectedBusinessId(null);
+                    setNavSection('tasks');
+                  }
+                }}
+              />
+            </Suspense>
           )}
 
           {/* SOCIAL MEDIA ACCOUNTS HUB (ALL PLATFORMS) */}
           {!dataLoading && navSection === 'social' && (
-            <SocialAccountsView
-              accounts={socialAccounts}
-              businesses={businesses}
-              onSaveAccount={handleSaveSocialAccount}
-              onUpdateStatus={handleUpdateSocialAccountStatus}
-              onDeleteAccount={handleDeleteSocialAccount}
-              onOpenBusinessWorkspace={(bizId) => {
-                setSelectedBusinessId(bizId);
-                setNavSection('business');
-                setBusinessTab('social');
-              }}
-              onCreateContentTask={(acc) => {
-                setEditingTask(null);
-                setConvertingNeed(null);
-                setEmailTaskPrefill({
-                  businessId: acc.businessId,
-                  title: sanitizeText(
-                    `${acc.platform} (${acc.handle}) Content & Management`,
-                    BLUEPRINT_LIMITS.titleMax
-                  ),
-                  details: sanitizeText(
-                    `Platform: ${acc.platform}\nHandle: ${acc.handle}${
-                      acc.postingCadence ? `\nCadence: ${acc.postingCadence}` : ''
-                    }${acc.contentPillars ? `\nPillars: ${acc.contentPillars}` : ''}`,
-                    BLUEPRINT_LIMITS.descriptionMax
-                  ),
-                });
-                setTaskModalOpen(true);
-              }}
-            />
+            <Suspense fallback={<LoadingFallback label="Loading social accounts..." />}>
+              <SocialAccountsView
+                accounts={socialAccounts}
+                businesses={businesses}
+                onSaveAccount={handleSaveSocialAccount}
+                onUpdateStatus={handleUpdateSocialAccountStatus}
+                onDeleteAccount={handleDeleteSocialAccount}
+                onOpenBusinessWorkspace={(bizId) => {
+                  setSelectedBusinessId(bizId);
+                  setNavSection('business');
+                  setBusinessTab('social');
+                }}
+                onCreateContentTask={(acc) => {
+                  setEditingTask(null);
+                  setConvertingNeed(null);
+                  setEmailTaskPrefill({
+                    businessId: acc.businessId,
+                    title: sanitizeText(
+                      `${acc.platform} (${acc.handle}) Content & Management`,
+                      BLUEPRINT_LIMITS.titleMax
+                    ),
+                    details: sanitizeText(
+                      `Platform: ${acc.platform}\nHandle: ${acc.handle}${
+                        acc.postingCadence ? `\nCadence: ${acc.postingCadence}` : ''
+                      }${acc.contentPillars ? `\nPillars: ${acc.contentPillars}` : ''}`,
+                      BLUEPRINT_LIMITS.descriptionMax
+                    ),
+                  });
+                  setTaskModalOpen(true);
+                }}
+              />
+            </Suspense>
           )}
 
           {/* VA SPECIALIST DEPARTMENTS HUB */}
           {!dataLoading && navSection === 'va_assistants' && (
-            <VaAssistantsHubView
-              businesses={businesses}
-              workItems={vaWorkItems}
-              onSaveWorkItem={handleSaveVaWorkItem}
-              onUpdateStatus={handleUpdateVaWorkItemStatus}
-              onDeleteWorkItem={handleDeleteVaWorkItem}
-              onConvertToTask={(item) => {
-                setEditingTask(null);
-                setConvertingNeed(null);
-                setEmailTaskPrefill({
-                  businessId: item.businessId,
-                  title: sanitizeText(item.title, BLUEPRINT_LIMITS.titleMax),
-                  details: sanitizeText(
-                    `Tool: ${item.deliverableTool}${item.notes ? `\n\n${item.notes}` : ''}`,
-                    BLUEPRINT_LIMITS.descriptionMax
-                  ),
-                });
-                setTaskModalOpen(true);
-              }}
-              onNavigateTool={(section, bizId) => {
-                if (bizId) setSelectedBusinessId(bizId);
-                setNavSection(section);
-              }}
-            />
+            <Suspense fallback={<LoadingFallback label="Loading VA services..." />}>
+              <VaAssistantsHubView
+                businesses={businesses}
+                workItems={vaWorkItems}
+                selectedSpecialty={selectedVaDepartment}
+                onSelectSpecialty={setSelectedVaDepartment}
+                onSaveWorkItem={handleSaveVaWorkItem}
+                onUpdateStatus={handleUpdateVaWorkItemStatus}
+                onDeleteWorkItem={handleDeleteVaWorkItem}
+                onConvertToTask={(item) => {
+                  setEditingTask(null);
+                  setConvertingNeed(null);
+                  setEmailTaskPrefill({
+                    businessId: item.businessId,
+                    title: sanitizeText(item.title, BLUEPRINT_LIMITS.titleMax),
+                    details: sanitizeText(
+                      `Tool: ${item.deliverableTool}${item.notes ? `\n\n${item.notes}` : ''}`,
+                      BLUEPRINT_LIMITS.descriptionMax
+                    ),
+                  });
+                  setTaskModalOpen(true);
+                }}
+                onNavigateTool={(section, bizId) => {
+                  if (bizId) setSelectedBusinessId(bizId);
+                  setNavSection(section);
+                }}
+              />
+            </Suspense>
           )}
 
           {/* WOOCOMMERCE & SHOPIFY STORES HUB */}
           {!dataLoading && navSection === 'ecommerce' && (
-            <EcommerceStoresView
-              businesses={businesses}
-              stores={ecommerceStores}
-              onSaveStore={handleSaveEcommerceStore}
-              onDeleteStore={handleDeleteEcommerceStore}
-              onCreateStoreTask={(store) => {
-                setEditingTask(null);
-                setConvertingNeed(null);
-                setEmailTaskPrefill({
-                  businessId: store.businessId,
-                  title: sanitizeText(
-                    `${store.platform === 'shopify' ? 'Shopify' : 'WooCommerce'}: ${store.storeName}`,
-                    BLUEPRINT_LIMITS.titleMax
-                  ),
-                  details: sanitizeText(
-                    `Store URL: ${store.storeUrl}${
-                      store.lastSyncSummary ? `\nLast Sync: ${store.lastSyncSummary}` : ''
-                    }${store.notes ? `\nNotes: ${store.notes}` : ''}`,
-                    BLUEPRINT_LIMITS.descriptionMax
-                  ),
-                });
-                setTaskModalOpen(true);
-              }}
-            />
+            <Suspense fallback={<LoadingFallback label="Loading stores..." />}>
+              <EcommerceStoresView
+                businesses={businesses}
+                stores={ecommerceStores}
+                onSaveStore={handleSaveEcommerceStore}
+                onDeleteStore={handleDeleteEcommerceStore}
+                onCreateStoreTask={(store) => {
+                  setEditingTask(null);
+                  setConvertingNeed(null);
+                  setEmailTaskPrefill({
+                    businessId: store.businessId,
+                    title: sanitizeText(
+                      `${store.platform === 'shopify' ? 'Shopify' : 'WooCommerce'}: ${store.storeName}`,
+                      BLUEPRINT_LIMITS.titleMax
+                    ),
+                    details: sanitizeText(
+                      `Store URL: ${store.storeUrl}${
+                        store.lastSyncSummary ? `\nLast Sync: ${store.lastSyncSummary}` : ''
+                      }${store.notes ? `\nNotes: ${store.notes}` : ''}`,
+                      BLUEPRINT_LIMITS.descriptionMax
+                    ),
+                  });
+                  setTaskModalOpen(true);
+                }}
+              />
+            </Suspense>
           )}
 
           {/* GOOGLE DOCS CLIENT DOCUMENTS HUB */}
           {!dataLoading && navSection === 'docs' && (
-            <GoogleDocsView
-              accessToken={docsServiceToken}
-              tokenExpired={googleTokenExpired}
-              businesses={businesses}
-              refreshKey={docsRefreshKey}
-              onConnectGoogle={async () => {
-                await handleConnectGoogleWorkspace('docs');
-              }}
-              onTokenExpired={() => {
-                clearCachedAccessToken('docs');
-                const remaining = getGrantedWorkspaceServices();
-                setGrantedServices(remaining);
-                if (remaining.length === 0) setGmailToken(null);
-                setGoogleTokenExpired(true);
-              }}
-              onRequestDocsAction={(action) => setPendingDocsAction(action)}
-              onCreateTaskFromDoc={(docItem: GoogleDocDetail, bizId?: string) => {
-                setEditingTask(null);
-                setConvertingNeed(null);
-                setEmailTaskPrefill({
-                  businessId: bizId || businesses[0]?.id,
-                  title: sanitizeText(
-                    `Review Doc: ${docItem.title}`,
-                    BLUEPRINT_LIMITS.titleMax
-                  ),
-                  details: sanitizeText(
-                    `Google Doc: ${docItem.webViewLink}\n\n${docItem.bodyText.slice(0, 1200)}`,
-                    BLUEPRINT_LIMITS.descriptionMax
-                  ),
-                });
-                setTaskModalOpen(true);
-              }}
-              onShareDocToClientPortal={handleSendMessage}
-            />
+            <Suspense fallback={<LoadingFallback label="Loading Google Docs..." />}>
+              <GoogleDocsView
+                accessToken={docsServiceToken}
+                tokenExpired={googleTokenExpired}
+                businesses={businesses}
+                refreshKey={docsRefreshKey}
+                onConnectGoogle={async () => {
+                  await handleConnectGoogleWorkspace('docs');
+                }}
+                onTokenExpired={() => {
+                  clearCachedAccessToken('docs');
+                  const remaining = getGrantedWorkspaceServices();
+                  setGrantedServices(remaining);
+                  if (remaining.length === 0) setGmailToken(null);
+                  setGoogleTokenExpired(true);
+                }}
+                onRequestDocsAction={(action) => setPendingDocsAction(action)}
+                onCreateTaskFromDoc={(docItem: GoogleDocDetail, bizId?: string) => {
+                  setEditingTask(null);
+                  setConvertingNeed(null);
+                  setEmailTaskPrefill({
+                    businessId: bizId || businesses[0]?.id,
+                    title: sanitizeText(
+                      `Review Doc: ${docItem.title}`,
+                      BLUEPRINT_LIMITS.titleMax
+                    ),
+                    details: sanitizeText(
+                      `Google Doc: ${docItem.webViewLink}\n\n${docItem.bodyText.slice(0, 1200)}`,
+                      BLUEPRINT_LIMITS.descriptionMax
+                    ),
+                  });
+                  setTaskModalOpen(true);
+                }}
+                onShareDocToClientPortal={handleSendMessage}
+              />
+            </Suspense>
+          )}
+
+          {/* GOOGLE SHEETS CLIENT TRACKERS HUB */}
+          {!dataLoading && navSection === 'sheets' && (
+            <Suspense fallback={<LoadingFallback label="Loading Google Sheets..." />}>
+              <GoogleSheetsView
+                accessToken={sheetsServiceToken}
+                tokenExpired={googleTokenExpired}
+                businesses={businesses}
+                refreshKey={sheetsRefreshKey}
+                onConnectGoogle={async () => {
+                  await handleConnectGoogleWorkspace('sheets');
+                }}
+                onTokenExpired={() => {
+                  clearCachedAccessToken('sheets');
+                  const remaining = getGrantedWorkspaceServices();
+                  setGrantedServices(remaining);
+                  if (remaining.length === 0) setGmailToken(null);
+                  setGoogleTokenExpired(true);
+                }}
+                onRequestSheetsAction={(action) => setPendingSheetsAction(action)}
+                onCreateTaskFromSheet={(
+                  sheetItem: GoogleSheetDetail,
+                  bizId?: string
+                ) => {
+                  setEditingTask(null);
+                  setConvertingNeed(null);
+                  setEmailTaskPrefill({
+                    businessId: bizId || businesses[0]?.id,
+                    title: sanitizeText(
+                      `Review Sheet: ${sheetItem.title}`,
+                      BLUEPRINT_LIMITS.titleMax
+                    ),
+                    details: sanitizeText(
+                      `Google Sheet: ${sheetItem.webViewLink}\nTab: ${sheetItem.activeTabTitle || 'Overview'}`,
+                      BLUEPRINT_LIMITS.descriptionMax
+                    ),
+                  });
+                  setTaskModalOpen(true);
+                }}
+                onShareSheetToClientPortal={handleSendMessage}
+              />
+            </Suspense>
           )}
 
           {/* GMAIL INBOX SECTION */}
           {!dataLoading && navSection === 'gmail' && (
-            <GmailInboxView
-              key={`all_gmail_${gmailRefreshKey}`}
-              accessToken={gmailServiceToken}
-              tokenExpired={googleTokenExpired}
-              businesses={businesses}
-              onConnectGmail={async () => {
-                await handleConnectGoogleWorkspace('gmail');
-              }}
-              onTokenExpired={() => {
-                clearCachedAccessToken('gmail');
-                const remaining = getGrantedWorkspaceServices();
-                setGrantedServices(remaining);
-                if (remaining.length === 0) setGmailToken(null);
-                setGoogleTokenExpired(true);
-              }}
-              onRequestGmailAction={(action) => {
-                setPendingGmailNotificationId(null);
-                setPendingGmailAction(action);
-              }}
-              onCreateTaskFromEmail={(msg: GmailMessageSummary, bizId?: string) => {
-                setEditingTask(null);
-                setConvertingNeed(null);
-                setEmailTaskPrefill({
-                  businessId: bizId || businesses[0]?.id,
-                  title: sanitizeText(msg.subject, BLUEPRINT_LIMITS.titleMax),
-                  details: sanitizeText(
-                    `From: ${msg.from}\n\n${msg.bodyText || msg.snippet}`,
-                    BLUEPRINT_LIMITS.descriptionMax
-                  ),
-                });
-                setTaskModalOpen(true);
-              }}
-              onCreateNeedFromEmail={(msg: GmailMessageSummary, bizId?: string) => {
-                setEmailNeedPrefill({
-                  businessId: bizId || businesses[0]?.id,
-                  title: sanitizeText(msg.subject, BLUEPRINT_LIMITS.titleMax),
-                  details: sanitizeText(
-                    `From: ${msg.from}\n\n${msg.bodyText || msg.snippet}`,
-                    BLUEPRINT_LIMITS.descriptionMax
-                  ),
-                });
-                setNeedModalOpen(true);
-              }}
-            />
+            <Suspense fallback={<LoadingFallback label="Loading Gmail inbox..." />}>
+              <GmailInboxView
+                key={`all_gmail_${gmailRefreshKey}`}
+                accessToken={gmailServiceToken}
+                tokenExpired={googleTokenExpired}
+                businesses={businesses}
+                onConnectGmail={async () => {
+                  await handleConnectGoogleWorkspace('gmail');
+                }}
+                onTokenExpired={() => {
+                  clearCachedAccessToken('gmail');
+                  const remaining = getGrantedWorkspaceServices();
+                  setGrantedServices(remaining);
+                  if (remaining.length === 0) setGmailToken(null);
+                  setGoogleTokenExpired(true);
+                }}
+                onRequestGmailAction={(action) => {
+                  setPendingGmailNotificationId(null);
+                  setPendingGmailAction(action);
+                }}
+                onCreateTaskFromEmail={(msg: GmailMessageSummary, bizId?: string) => {
+                  setEditingTask(null);
+                  setConvertingNeed(null);
+                  setEmailTaskPrefill({
+                    businessId: bizId || businesses[0]?.id,
+                    title: sanitizeText(msg.subject, BLUEPRINT_LIMITS.titleMax),
+                    details: sanitizeText(
+                      `From: ${msg.from}\n\n${msg.bodyText || msg.snippet}`,
+                      BLUEPRINT_LIMITS.descriptionMax
+                    ),
+                  });
+                  setTaskModalOpen(true);
+                }}
+                onCreateNeedFromEmail={(msg: GmailMessageSummary, bizId?: string) => {
+                  setEmailNeedPrefill({
+                    businessId: bizId || businesses[0]?.id,
+                    title: sanitizeText(msg.subject, BLUEPRINT_LIMITS.titleMax),
+                    details: sanitizeText(
+                      `From: ${msg.from}\n\n${msg.bodyText || msg.snippet}`,
+                      BLUEPRINT_LIMITS.descriptionMax
+                    ),
+                  });
+                  setNeedModalOpen(true);
+                }}
+              />
+            </Suspense>
           )}
 
           {/* NOTIFICATIONS LOG SECTION */}
@@ -7517,51 +8789,146 @@ export default function App() {
 
           {/* AUTOMATION RULES SECTION */}
           {!dataLoading && navSection === 'automation' && (
-            <AutomationSettingsView
-              ownerId={user.uid}
-              userDisplayName={user.displayName || 'Deskline Operations'}
-              settings={automationSettings}
-              onSave={handleSaveAutomationSettings}
-            />
+            <Suspense fallback={<LoadingFallback label="Loading automation rules..." />}>
+              <AutomationSettingsView
+                ownerId={user.uid}
+                userDisplayName={user.displayName || 'Deskline Operations'}
+                settings={automationSettings}
+                onSave={handleSaveAutomationSettings}
+              />
+            </Suspense>
           )}
 
           {/* CLIENT BACKUPS SECTION */}
           {!dataLoading && navSection === 'backups' && (
-            <ClientBackupsView
-              backups={clientBackups}
-              onRestoreBackup={handleRestoreClientBackup}
-              onDownloadBackup={handleDownloadClientBackup}
-              onDeleteBackup={handleDeleteClientBackup}
-            />
+            <Suspense fallback={<LoadingFallback label="Loading backups..." />}>
+              <ClientBackupsView
+                backups={clientBackups}
+                onRestoreBackup={handleRestoreClientBackup}
+                onDownloadBackup={handleDownloadClientBackup}
+                onDeleteBackup={handleDeleteClientBackup}
+              />
+            </Suspense>
           )}
 
           {/* SUPER ADMIN CONSOLE SECTION */}
           {!dataLoading && isSuperAdmin && navSection === 'super_admin' && (
-            <SuperAdminView
-              currentUserUid={user.uid}
-              currentUserEmail={user.email || ''}
-              users={platformUsers}
-              adminRoles={platformAdmins}
-              businesses={businesses}
-              tasks={tasks}
-              payments={payments}
-              onToggleUserRolePreference={handleToggleUserRolePreference}
-              onSetAdminRole={handleSetAdminRole}
-              onOpenBusiness={(biz) => {
-                setSelectedBusinessId(biz.id);
-                setNavSection('business');
-                setBusinessTab('tasks');
-              }}
-              onEditBusiness={(biz) => setEditingClientDetails(biz)}
-              onOpenPortal={(biz) => {
-                setPreviewBusinessId(biz.id);
-                setWorkspaceMode('client_portal');
-              }}
-              onDeleteBusiness={handleDeleteBusiness}
-            />
+            <Suspense fallback={<LoadingFallback label="Loading Super Admin console..." />}>
+              <SuperAdminView
+                currentUserUid={user.uid}
+                currentUserEmail={user.email || ''}
+                users={platformUsers}
+                adminRoles={platformAdmins}
+                businesses={businesses}
+                tasks={tasks}
+                payments={payments}
+                onToggleUserRolePreference={handleToggleUserRolePreference}
+                onSetAdminRole={handleSetAdminRole}
+                onOpenBusiness={(biz) => {
+                  setSelectedBusinessId(biz.id);
+                  setNavSection('business');
+                  setBusinessTab('tasks');
+                }}
+                onEditBusiness={(biz) => setEditingClientDetails(biz)}
+                onOpenPortal={(biz) => {
+                  setPreviewBusinessId(biz.id);
+                  setWorkspaceMode('client_portal');
+                }}
+                onDeleteBusiness={handleDeleteBusiness}
+              />
+            </Suspense>
           )}
         </main>
       </div>
+
+      {/* Phone Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile quick navigation"
+        className="fixed bottom-0 inset-x-0 z-30 md:hidden bg-[#0F213B]/95 backdrop-blur-sm border-t border-[#1A3152] grid grid-cols-4 h-14 px-1"
+      >
+        <button
+          type="button"
+          onClick={() => {
+            setNavSection('overview');
+            setSelectedBusinessId(null);
+            setMobileNavOpen(false);
+          }}
+          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+            navSection === 'overview'
+              ? 'text-blue-300'
+              : 'text-slate-300 hover:text-white'
+          }`}
+        >
+          <LayoutDashboard className="w-4 h-4 shrink-0" />
+          <span>Overview</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setNavSection('tasks');
+            setSelectedBusinessId(null);
+            setMobileNavOpen(false);
+          }}
+          className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+            navSection === 'tasks'
+              ? 'text-blue-300'
+              : 'text-slate-300 hover:text-white'
+          }`}
+        >
+          <div className="relative">
+            <ClipboardList className="w-4 h-4 shrink-0" />
+            {openTasks.length > 0 && (
+              <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-blue-600 text-white text-[9px] font-mono tabular-nums flex items-center justify-center">
+                {openTasks.length}
+              </span>
+            )}
+          </div>
+          <span>Tasks</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setNavSection('messages');
+            setSelectedBusinessId(null);
+            setMobileNavOpen(false);
+          }}
+          className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+            navSection === 'messages'
+              ? 'text-blue-300'
+              : 'text-slate-300 hover:text-white'
+          }`}
+        >
+          <div className="relative">
+            <MessageSquare className="w-4 h-4 shrink-0" />
+            {unreadClientMessagesCount > 0 && (
+              <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-blue-500 text-white text-[9px] font-mono tabular-nums flex items-center justify-center">
+                {unreadClientMessagesCount}
+              </span>
+            )}
+          </div>
+          <span>Messages</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setNavSection('va_assistants');
+            setSelectedVaDepartment('all');
+            setSelectedBusinessId(null);
+            setMobileNavOpen(false);
+          }}
+          className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+            navSection === 'va_assistants'
+              ? 'text-blue-300'
+              : 'text-slate-300 hover:text-white'
+          }`}
+        >
+          <Briefcase className="w-4 h-4 shrink-0" />
+          <span>VA Services</span>
+        </button>
+      </nav>
 
       {/* Overview Floating Action Button: Quick Add Task */}
       {!dataLoading &&
@@ -7571,7 +8938,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setQuickTaskModalOpen(true)}
-            className="fixed bottom-6 right-6 z-30 inline-flex items-center gap-2 px-4 py-3 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-full shadow-lg shadow-blue-900/25 transition-all hover:scale-[1.02] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-slate-950"
+            className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-30 inline-flex items-center gap-2 px-4 py-3 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-full shadow-lg shadow-blue-900/25 transition-all hover:scale-[1.02] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-slate-950"
             title={`Quick Add Task to ${mostRecentActiveBusiness.name}`}
             aria-label="Quick Add Task"
           >
@@ -7581,166 +8948,176 @@ export default function App() {
         )}
 
       {/* Modals */}
-      {businessModalOpen && (
-        <BusinessModal
-          initial={editingBusiness}
-          services={services}
-          defaultVaWhatsapp={userProfile?.phone ?? ''}
-          onClose={() => {
-            setBusinessModalOpen(false);
-            setEditingBusiness(null);
-          }}
-          onSave={handleSaveBusiness}
-          onDelete={editingBusiness ? handleDeleteBusiness : undefined}
-        />
-      )}
+      <Suspense fallback={<LoadingFallback variant="modal" label="Loading dialog..." />}>
+        {businessModalOpen && (
+          <BusinessModal
+            initial={editingBusiness}
+            services={services}
+            defaultVaWhatsapp={userProfile?.phone ?? ''}
+            onClose={() => {
+              setBusinessModalOpen(false);
+              setEditingBusiness(null);
+            }}
+            onSave={handleSaveBusiness}
+            onDelete={editingBusiness ? handleDeleteBusiness : undefined}
+          />
+        )}
 
-      {editingClientDetails && (
-        <EditClientModal
-          business={editingClientDetails}
-          services={services}
-          defaultVaWhatsapp={userProfile?.phone ?? ''}
-          onClose={() => setEditingClientDetails(null)}
-          onSave={handleUpdateClientDetails}
-          onDelete={handleDeleteBusiness}
-        />
-      )}
+        {editingClientDetails && (
+          <EditClientModal
+            business={editingClientDetails}
+            services={services}
+            defaultVaWhatsapp={userProfile?.phone ?? ''}
+            onClose={() => setEditingClientDetails(null)}
+            onSave={handleUpdateClientDetails}
+            onDelete={handleDeleteBusiness}
+          />
+        )}
 
-      {myContactModalOpen && (
-        <MyContactModal
-          profile={userProfile}
-          fallbackName={user.displayName || user.email?.split('@')[0] || 'Assistant'}
-          fallbackEmail={user.email || ''}
-          fallbackPhotoUrl={user.photoURL || '/src/assets/images/avatar_va_lead_1795875778467.jpg'}
-          onClose={() => setMyContactModalOpen(false)}
-          onSave={handleSaveMyContact}
-        />
-      )}
+        {myContactModalOpen && (
+          <MyContactModal
+            profile={userProfile}
+            fallbackName={user.displayName || user.email?.split('@')[0] || 'Assistant'}
+            fallbackEmail={user.email || ''}
+            fallbackPhotoUrl={user.photoURL || '/src/assets/images/avatar_va_lead_1795875778467.jpg'}
+            onClose={() => setMyContactModalOpen(false)}
+            onSave={handleSaveMyContact}
+          />
+        )}
 
-      {clientRegModalOpen && (
-        <ClientRegistrationModal
-          defaultClientName={user.displayName || ''}
-          clientEmail={user.email || ''}
-          services={registrationServices}
-          onClose={() => setClientRegModalOpen(false)}
-          onRegister={handleClientSelfRegister}
-        />
-      )}
+        {clientRegModalOpen && (
+          <ClientRegistrationModal
+            defaultClientName={user.displayName || ''}
+            clientEmail={user.email || ''}
+            services={registrationServices}
+            onClose={() => setClientRegModalOpen(false)}
+            onRegister={handleClientSelfRegister}
+          />
+        )}
 
-      {taskModalOpen && businesses.length > 0 && (
-        <TaskModal
-          businesses={businesses}
-          milestones={milestones}
-          defaultBusinessId={emailTaskPrefill?.businessId ?? activeBusiness?.id}
-          initial={editingTask}
-          prefillFromNeed={convertingNeed}
-          prefillTitle={emailTaskPrefill?.title}
-          prefillDetails={emailTaskPrefill?.details}
-          prefillDueDate={calendarQuickTaskDate ?? undefined}
-          onClose={() => {
-            setTaskModalOpen(false);
-            setEditingTask(null);
-            setConvertingNeed(null);
-            setEmailTaskPrefill(null);
-            setCalendarQuickTaskDate(null);
-          }}
-          onSave={handleSaveTask}
-          onDelete={editingTask ? handleDeleteTask : undefined}
-        />
-      )}
+        {taskModalOpen && businesses.length > 0 && (
+          <TaskModal
+            businesses={businesses}
+            milestones={milestones}
+            defaultBusinessId={emailTaskPrefill?.businessId ?? activeBusiness?.id}
+            initial={editingTask}
+            prefillFromNeed={convertingNeed}
+            prefillTitle={emailTaskPrefill?.title}
+            prefillDetails={emailTaskPrefill?.details}
+            prefillDueDate={calendarQuickTaskDate ?? undefined}
+            onClose={() => {
+              setTaskModalOpen(false);
+              setEditingTask(null);
+              setConvertingNeed(null);
+              setEmailTaskPrefill(null);
+              setCalendarQuickTaskDate(null);
+            }}
+            onSave={handleSaveTask}
+            onDelete={editingTask ? handleDeleteTask : undefined}
+          />
+        )}
 
-      {quickTaskModalOpen && mostRecentActiveBusiness && (
-        <QuickAddTaskModal
-          businesses={businesses}
-          defaultBusiness={mostRecentActiveBusiness}
-          defaultDueDate={todayStr}
-          onClose={() => setQuickTaskModalOpen(false)}
-          onSave={handleQuickCreateTask}
-        />
-      )}
+        {quickTaskModalOpen && mostRecentActiveBusiness && (
+          <QuickAddTaskModal
+            businesses={businesses}
+            defaultBusiness={mostRecentActiveBusiness}
+            defaultDueDate={todayStr}
+            onClose={() => setQuickTaskModalOpen(false)}
+            onSave={handleQuickCreateTask}
+          />
+        )}
 
-      {calendarQuickApptDate && businesses.length > 0 && (
-        <AppointmentModal
-          businesses={businesses}
-          defaultBusinessId={activeBusiness?.id}
-          defaultDate={calendarQuickApptDate}
-          onClose={() => setCalendarQuickApptDate(null)}
-          onSave={handleCreateAppointment}
-        />
-      )}
+        {calendarQuickApptDate && businesses.length > 0 && (
+          <AppointmentModal
+            businesses={businesses}
+            defaultBusinessId={activeBusiness?.id}
+            defaultDate={calendarQuickApptDate}
+            onClose={() => setCalendarQuickApptDate(null)}
+            onSave={handleCreateAppointment}
+          />
+        )}
 
-      {deliveringTask && (
-        <DeliverWorkModal
-          task={deliveringTask}
-          business={businesses.find((b) => b.id === deliveringTask.businessId)}
-          gmailConnected={Boolean(gmailServiceToken)}
-          onClose={() => setDeliveringTask(null)}
-          onDeliver={handleDeliverTaskWork}
-        />
-      )}
+        {deliveringTask && (
+          <DeliverWorkModal
+            task={deliveringTask}
+            business={businesses.find((b) => b.id === deliveringTask.businessId)}
+            gmailConnected={Boolean(gmailServiceToken)}
+            onClose={() => setDeliveringTask(null)}
+            onDeliver={handleDeliverTaskWork}
+          />
+        )}
 
-      {milestoneModalOpen && businesses.length > 0 && (
-        <MilestoneModal
-          businesses={businesses}
-          defaultBusinessId={activeBusiness?.id}
-          initial={editingMilestone}
-          onClose={() => {
-            setMilestoneModalOpen(false);
-            setEditingMilestone(null);
-          }}
-          onSave={handleSaveMilestone}
-          onDelete={editingMilestone ? handleDeleteMilestone : undefined}
-        />
-      )}
+        {milestoneModalOpen && businesses.length > 0 && (
+          <MilestoneModal
+            businesses={businesses}
+            defaultBusinessId={activeBusiness?.id}
+            initial={editingMilestone}
+            onClose={() => {
+              setMilestoneModalOpen(false);
+              setEditingMilestone(null);
+            }}
+            onSave={handleSaveMilestone}
+            onDelete={editingMilestone ? handleDeleteMilestone : undefined}
+          />
+        )}
 
-      {needModalOpen && businesses.length > 0 && (
-        <NeedModal
-          businesses={businesses}
-          defaultBusinessId={emailNeedPrefill?.businessId ?? activeBusiness?.id}
-          prefillTitle={emailNeedPrefill?.title}
-          prefillDetails={emailNeedPrefill?.details}
-          onClose={() => {
-            setNeedModalOpen(false);
-            setEmailNeedPrefill(null);
-          }}
-          onSave={handleSaveNeed}
-        />
-      )}
+        {needModalOpen && businesses.length > 0 && (
+          <NeedModal
+            businesses={businesses}
+            defaultBusinessId={emailNeedPrefill?.businessId ?? activeBusiness?.id}
+            prefillTitle={emailNeedPrefill?.title}
+            prefillDetails={emailNeedPrefill?.details}
+            onClose={() => {
+              setNeedModalOpen(false);
+              setEmailNeedPrefill(null);
+            }}
+            onSave={handleSaveNeed}
+          />
+        )}
 
-      {previewNotification && (
-        <NotificationPreviewModal
-          notification={previewNotification}
-          onSendViaGmail={(notif) => promptGmailForNotification(notif)}
-          onClose={() => setPreviewNotification(null)}
-        />
-      )}
+        {previewNotification && (
+          <NotificationPreviewModal
+            notification={previewNotification}
+            onSendViaGmail={(notif) => promptGmailForNotification(notif)}
+            onClose={() => setPreviewNotification(null)}
+          />
+        )}
 
-      {pendingGmailAction && (
-        <GmailConfirmModal
-          action={pendingGmailAction}
-          onClose={() => {
-            setPendingGmailAction(null);
-            setPendingGmailNotificationId(null);
-          }}
-          onConfirm={handleConfirmGmailAction}
-        />
-      )}
+        {pendingGmailAction && (
+          <GmailConfirmModal
+            action={pendingGmailAction}
+            onClose={() => {
+              setPendingGmailAction(null);
+              setPendingGmailNotificationId(null);
+            }}
+            onConfirm={handleConfirmGmailAction}
+          />
+        )}
 
-      {pendingCalendarAction && (
-        <CalendarConfirmModal
-          action={pendingCalendarAction}
-          onClose={() => setPendingCalendarAction(null)}
-          onConfirm={handleConfirmCalendarAction}
-        />
-      )}
+        {pendingCalendarAction && (
+          <CalendarConfirmModal
+            action={pendingCalendarAction}
+            onClose={() => setPendingCalendarAction(null)}
+            onConfirm={handleConfirmCalendarAction}
+          />
+        )}
 
-      {pendingDocsAction && (
-        <DocsConfirmModal
-          action={pendingDocsAction}
-          onClose={() => setPendingDocsAction(null)}
-          onConfirm={handleConfirmDocsAction}
-        />
-      )}
+        {pendingDocsAction && (
+          <DocsConfirmModal
+            action={pendingDocsAction}
+            onClose={() => setPendingDocsAction(null)}
+            onConfirm={handleConfirmDocsAction}
+          />
+        )}
+
+        {pendingSheetsAction && (
+          <SheetsConfirmModal
+            action={pendingSheetsAction}
+            onClose={() => setPendingSheetsAction(null)}
+            onConfirm={handleConfirmSheetsAction}
+          />
+        )}
+      </Suspense>
 
       {clearClientsConfirmOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-slate-950/75 flex items-center justify-center p-4">
@@ -8660,6 +10037,7 @@ function ClientRegistrationModal({
     clientName: string;
     industry: string;
     selectedServiceId: string;
+    billingCurrency: CurrencyCode;
     summaryNotes: string;
   }) => Promise<void>;
 }) {
@@ -8668,26 +10046,35 @@ function ClientRegistrationModal({
       ? services.map((s) => ({
           id: s.id,
           name: s.name,
+          tier: s.tier,
           description: s.description,
+          features: s.features,
           priceUsd: s.priceUsd,
           priceKes: s.priceKes,
           billingCycle: s.billingCycle,
           includedHoursMonthly: s.includedHoursMonthly,
+          isPopular: s.isPopular ?? s.tier === 'Standard',
         }))
       : DEFAULT_SERVICE_PACKAGES.map((p) => ({
           id: p.tier,
           name: p.name,
+          tier: p.tier,
           description: p.description,
+          features: p.features,
           priceUsd: p.priceUsd,
           priceKes: p.priceKes,
           billingCycle: p.billingCycle,
           includedHoursMonthly: p.includedHoursMonthly,
+          isPopular: p.isPopular,
         }));
 
   const [businessName, setBusinessName] = useState('');
   const [clientName, setClientName] = useState(defaultClientName || 'Client Owner');
   const [industry, setIndustry] = useState('');
-  const [selectedServiceId, setSelectedServiceId] = useState(pkgChoices[0]?.id ?? '');
+  const [billingCurrency, setBillingCurrency] = useState<CurrencyCode>('KES');
+  const [selectedServiceId, setSelectedServiceId] = useState(
+    pkgChoices.find((p) => p.isPopular)?.id ?? pkgChoices[0]?.id ?? ''
+  );
   const [summaryNotes, setSummaryNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -8704,6 +10091,7 @@ function ClientRegistrationModal({
         clientName,
         industry,
         selectedServiceId,
+        billingCurrency,
         summaryNotes,
       });
       onClose();
@@ -8714,7 +10102,7 @@ function ClientRegistrationModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-slate-950/75 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-xl w-full max-h-[90vh] overflow-y-auto">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
         <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -8766,18 +10154,33 @@ function ClientRegistrationModal({
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Industry (Optional)
-            </label>
-            <input
-              type="text"
-              maxLength={80}
-              value={industry}
-              onChange={(e) => setIndustry(e.target.value)}
-              placeholder="Retail, Consulting, Logistics..."
-              className={inputClass}
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Industry (Optional)
+              </label>
+              <input
+                type="text"
+                maxLength={80}
+                value={industry}
+                onChange={(e) => setIndustry(e.target.value)}
+                placeholder="Retail, Consulting, Logistics..."
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Billing Currency
+              </label>
+              <select
+                value={billingCurrency}
+                onChange={(e) => setBillingCurrency(e.target.value as CurrencyCode)}
+                className={inputClass}
+              >
+                <option value="KES">KES (M-Pesa)</option>
+                <option value="USD">USD (Card / Bank Transfer)</option>
+              </select>
+            </div>
           </div>
 
           <div className="space-y-2">
@@ -8787,30 +10190,58 @@ function ClientRegistrationModal({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {pkgChoices.map((pkg) => {
                 const selected = selectedServiceId === pkg.id;
+                const price = billingCurrency === 'USD' ? pkg.priceUsd : pkg.priceKes;
+                const featureLines = pkg.features
+                  .split('\n')
+                  .map((l) => l.trim())
+                  .filter(Boolean);
                 return (
                   <button
                     key={pkg.id}
                     type="button"
                     onClick={() => setSelectedServiceId(pkg.id)}
-                    className={`p-3.5 rounded-lg border text-left transition-colors ${
+                    className={`p-3.5 rounded-lg border text-left transition-colors flex flex-col gap-2 ${
                       selected
                         ? 'border-blue-700 dark:border-blue-500 bg-blue-50/50 dark:bg-blue-950/40'
-                        : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                        : pkg.isPopular
+                          ? 'border-blue-600/70 dark:border-blue-500/70 hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                          : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50'
                     }`}
                   >
-                    <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                      {pkg.name}
+                    <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                      <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                        {pkg.name}
+                      </div>
+                      {pkg.isPopular && (
+                        <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-blue-600 text-white rounded">
+                          Most popular
+                        </span>
+                      )}
                     </div>
-                    <div className="mt-1 text-xs font-mono tabular-nums text-blue-700 dark:text-blue-400 font-semibold">
-                      {formatCurrencyAmount(pkg.priceUsd, 'USD')} /{' '}
-                      {formatBillingCycleLabel(pkg.billingCycle)}
+                    <div>
+                      <div className="text-xs font-mono tabular-nums text-blue-700 dark:text-blue-400 font-semibold">
+                        {formatCurrencyAmount(price, billingCurrency)} /{' '}
+                        {pkg.billingCycle === 'monthly'
+                          ? 'month'
+                          : formatBillingCycleLabel(pkg.billingCycle)}
+                      </div>
+                      <div className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                        {pkg.includedHoursMonthly} included hours / month
+                      </div>
                     </div>
-                    <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                      {formatCurrencyAmount(pkg.priceKes, 'KES')} · {pkg.includedHoursMonthly}h
-                    </div>
-                    <p className="mt-1.5 text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2">
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
                       {pkg.description}
                     </p>
+                    {featureLines.length > 0 && (
+                      <ul className="space-y-1 text-[10px] text-slate-600 dark:text-slate-300">
+                        {featureLines.map((line, i) => (
+                          <li key={i} className="flex items-start gap-1">
+                            <CheckCircle2 className="w-3 h-3 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
+                            <span>{line}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </button>
                 );
               })}

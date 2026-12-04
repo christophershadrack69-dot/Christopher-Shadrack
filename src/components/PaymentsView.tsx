@@ -369,18 +369,27 @@ function RecordPaymentModal({
   const initialBiz =
     businesses.find((b) => b.id === defaultBusinessId) ?? businesses[0];
   const initialSvc = services.find((s) => s.id === initialBiz?.selectedServiceId);
+  const initialCurrency: CurrencyCode = initialBiz?.billingCurrency ?? 'KES';
+  const initialMethod: PaymentMethod =
+    initialCurrency === 'KES' ? 'M-Pesa' : 'Card';
 
   const [businessId, setBusinessId] = useState(initialBiz?.id ?? '');
   const [serviceName, setServiceName] = useState(
     initialSvc?.name ?? initialBiz?.selectedServiceName ?? 'Standard'
   );
-  const [currency, setCurrency] = useState<CurrencyCode>('USD');
-  const [amount, setAmount] = useState(String(initialSvc?.priceUsd ?? 590));
+  const [currency, setCurrency] = useState<CurrencyCode>(initialCurrency);
+  const [amount, setAmount] = useState(
+    String(
+      initialCurrency === 'KES'
+        ? initialSvc?.priceKes ?? 40000
+        : initialSvc?.priceUsd ?? 310
+    )
+  );
   const [billingCycle, setBillingCycle] = useState<BillingCycle>(
     initialSvc?.billingCycle ?? initialBiz?.billingCycle ?? 'monthly'
   );
-  const [billingPeriod, setBillingPeriod] = useState('November 2026');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('M-Pesa');
+  const [billingPeriod, setBillingPeriod] = useState('December 2026');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(initialMethod);
   const [mpesaPhone, setMpesaPhone] = useState('+254');
   const [referenceCode, setReferenceCode] = useState('');
   const [status, setStatus] = useState<PaymentStatus>('Paid');
@@ -442,7 +451,28 @@ function RecordPaymentModal({
               <select
                 required
                 value={businessId}
-                onChange={(e) => setBusinessId(e.target.value)}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setBusinessId(nextId);
+                  const nextBiz = businesses.find((b) => b.id === nextId);
+                  if (nextBiz) {
+                    const nextCurr: CurrencyCode = nextBiz.billingCurrency ?? 'KES';
+                    const nextSvc = services.find(
+                      (s) => s.id === nextBiz.selectedServiceId
+                    );
+                    setCurrency(nextCurr);
+                    setPaymentMethod(nextCurr === 'KES' ? 'M-Pesa' : 'Card');
+                    if (nextSvc) {
+                      setServiceName(nextSvc.name);
+                      setBillingCycle(nextSvc.billingCycle);
+                      setAmount(
+                        String(
+                          nextCurr === 'KES' ? nextSvc.priceKes : nextSvc.priceUsd
+                        )
+                      );
+                    }
+                  }
+                }}
                 className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
               >
                 {businesses.map((b) => (

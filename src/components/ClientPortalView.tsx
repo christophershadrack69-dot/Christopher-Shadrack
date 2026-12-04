@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   BarChart3,
   Bell,
+  Briefcase,
   CalendarClock,
   CheckCircle2,
   CreditCard,
@@ -12,14 +13,20 @@ import {
   MessageSquare,
   Send,
   Share2,
+  ShieldCheck,
   Smartphone,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { computeMilestoneProgress } from '../lib/milestones';
+import { FIXED_SERVICE_PACKAGE_IDS } from '../lib/seedData';
 import { buildWhatsappUrl } from '../lib/whatsapp';
 import {
   formatBillingCycleLabel,
   formatCurrencyAmount,
   formatTaskStatusLabel,
+  normalizeVaType,
+  VA_SPECIALTIES,
+  type AccessChecklistItem,
   type Appointment,
   type BillingCycle,
   type Business,
@@ -39,10 +46,11 @@ import {
   type Task,
   type TaskPriority,
   type ThemeMode,
+  type VaType,
+  type VaWorkItem,
 } from '../types';
 import { Avatar } from './Avatar';
-import { CalendarView } from './CalendarView';
-import { ClientMessagesView } from './ClientMessagesView';
+import { LoadingFallback } from './LoadingFallback';
 import {
   AppointmentStatusText,
   DeliveryChannelText,
@@ -52,7 +60,16 @@ import {
   TaskStatusLabel,
 } from './StatusViews';
 import { ThemeToggleButton } from './ThemeToggleButton';
-import { computeMilestoneProgress, TimelineMilestones } from './TimelineMilestones';
+
+const CalendarView = lazy(() =>
+  import('./CalendarView').then((m) => ({ default: m.CalendarView }))
+);
+const ClientMessagesView = lazy(() =>
+  import('./ClientMessagesView').then((m) => ({ default: m.ClientMessagesView }))
+);
+const TimelineMilestones = lazy(() =>
+  import('./TimelineMilestones').then((m) => ({ default: m.TimelineMilestones }))
+);
 
 export type ClientPortalTab =
   | 'overview'
@@ -60,6 +77,7 @@ export type ClientPortalTab =
   | 'timeline'
   | 'calendar'
   | 'appointments'
+  | 'departments'
   | 'payments'
   | 'messages'
   | 'updates';
@@ -79,6 +97,8 @@ interface ClientPortalViewProps {
   appointments: Appointment[];
   payments: PaymentRecord[];
   socialAccounts?: SocialAccount[];
+  accessChecklistItems?: AccessChecklistItem[];
+  vaWorkItems?: VaWorkItem[];
   theme: ThemeMode;
   onToggleTheme: () => void;
   isPreviewMode: boolean;
@@ -160,6 +180,8 @@ export function ClientPortalView({
   appointments,
   payments,
   socialAccounts = [],
+  accessChecklistItems = [],
+  vaWorkItems = [],
   theme,
   onToggleTheme,
   isPreviewMode,
@@ -177,6 +199,7 @@ export function ClientPortalView({
   onSubmitPayment,
 }: ClientPortalViewProps) {
   const [activeTab, setActiveTab] = useState<ClientPortalTab>('overview');
+  const [selectedDepartment, setSelectedDepartment] = useState<'all' | VaType>('all');
 
   // Client direct task submission form
   const [taskTitle, setTaskTitle] = useState('');
@@ -214,13 +237,49 @@ export function ClientPortalView({
 
   // Service selection & payment submission
   const [switchingServiceId, setSwitchingServiceId] = useState<string | null>(null);
-  const availableServices = useMemo(
-    () =>
-      services
-        .filter((s) => s.ownerId === business.ownerId && s.isActive)
-        .sort((a, b) => a.priceUsd - b.priceUsd),
-    [services, business.ownerId]
-  );
+  const availableServices = useMemo(() => {
+    const active = services.filter((s) => s.isActive);
+    const ownerScoped = active.filter((s) => s.ownerId === business.ownerId);
+    const pool = ownerScoped.length > 0 ? ownerScoped : active;
+    const getTs = (ts?: { toMillis?: () => number }) => {
+      if (!ts || typeof ts.toMillis !== 'function') return 0;
+      try {
+        return ts.toMillis();
+      } catch {
+        return 0;
+      }
+    };
+
+    const standardByTier = new Map<string, ServicePackage>();
+    const customPackages: ServicePackage[] = [];
+
+    for (const svc of pool) {
+      if (svc.tier === 'Basic' || svc.tier === 'Standard' || svc.tier === 'Premium') {
+        const fixedId = FIXED_SERVICE_PACKAGE_IDS[svc.tier];
+        const existing = standardByTier.get(svc.tier);
+        if (!existing) {
+          standardByTier.set(svc.tier, svc);
+          continue;
+        }
+        const svcFixed = svc.id === fixedId ? 1 : 0;
+        const existingFixed = existing.id === fixedId ? 1 : 0;
+        if (
+          svcFixed > existingFixed ||
+          (svcFixed === existingFixed &&
+            Math.max(getTs(svc.updatedAt), getTs(svc.createdAt)) >
+              Math.max(getTs(existing.updatedAt), getTs(existing.createdAt)))
+        ) {
+          standardByTier.set(svc.tier, svc);
+        }
+      } else {
+        customPackages.push(svc);
+      }
+    }
+
+    return [...standardByTier.values(), ...customPackages].sort(
+      (a, b) => a.priceUsd - b.priceUsd
+    );
+  }, [services, business.ownerId]);
   const currentService = useMemo(
     () =>
       availableServices.find((s) => s.id === business.selectedServiceId) ??
@@ -230,16 +289,49 @@ export function ClientPortalView({
     [availableServices, services, business.selectedServiceId]
   );
 
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('M-Pesa');
-  const [currency, setCurrency] = useState<CurrencyCode>('KES');
+  const bizPayments = useMemo(
+    () => payments.filter((p) => p.businessId === business.id),
+    [payments, business.id]
+  );
+
+  const clientCurrency: CurrencyCode =
+    business.billingCurrency ??
+    (bizPayments[0]?.currency === 'USD' ? 'USD' : 'KES');
+
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
+    clientCurrency === 'KES' ? 'M-Pesa' : 'Card'
+  );
+  const [currency, setCurrency] = useState<CurrencyCode>(clientCurrency);
   const [payAmount, setPayAmount] = useState(
-    String(currentService?.priceKes ?? 37500)
+    String(
+      clientCurrency === 'KES'
+        ? currentService?.priceKes ?? 18000
+        : currentService?.priceUsd ?? 140
+    )
   );
   const [billingPeriod, setBillingPeriod] = useState('December 2026');
   const [mpesaPhone, setMpesaPhone] = useState('+2547');
   const [referenceCode, setReferenceCode] = useState('');
   const [paymentNotes, setPaymentNotes] = useState('');
   const [submittingPayment, setSubmittingPayment] = useState(false);
+
+  useEffect(() => {
+    setCurrency(clientCurrency);
+    setPaymentMethod(clientCurrency === 'KES' ? 'M-Pesa' : 'Card');
+    setPayAmount(
+      String(
+        clientCurrency === 'KES'
+          ? currentService?.priceKes ?? 18000
+          : currentService?.priceUsd ?? 140
+      )
+    );
+  }, [
+    business.id,
+    clientCurrency,
+    currentService?.id,
+    currentService?.priceKes,
+    currentService?.priceUsd,
+  ]);
 
   const bizTasks = useMemo(
     () =>
@@ -264,10 +356,6 @@ export function ClientPortalView({
     () => appointments.filter((a) => a.businessId === business.id),
     [appointments, business.id]
   );
-  const bizPayments = useMemo(
-    () => payments.filter((p) => p.businessId === business.id),
-    [payments, business.id]
-  );
   const bizMessages = useMemo(
     () => messages.filter((m) => m.businessId === business.id),
     [messages, business.id]
@@ -275,6 +363,17 @@ export function ClientPortalView({
   const bizSocialAccounts = useMemo(
     () => socialAccounts.filter((a) => a.businessId === business.id),
     [socialAccounts, business.id]
+  );
+  const bizAccessChecklist = useMemo(
+    () => accessChecklistItems.filter((item) => item.businessId === business.id),
+    [accessChecklistItems, business.id]
+  );
+  const bizVaWorkItems = useMemo(
+    () =>
+      vaWorkItems
+        .filter((w) => w.businessId === business.id)
+        .map((w) => ({ ...w, vaType: normalizeVaType(w.vaType) })),
+    [vaWorkItems, business.id]
   );
 
   const awaitingFeedbackTasks = bizTasks.filter(
@@ -389,7 +488,9 @@ export function ClientPortalView({
     setSwitchingServiceId(svc.id);
     try {
       await onSelectServicePackage(business, svc);
-      setPayAmount(String(currency === 'KES' ? svc.priceKes : svc.priceUsd));
+      setPayAmount(
+        String(clientCurrency === 'KES' ? svc.priceKes : svc.priceUsd)
+      );
     } finally {
       setSwitchingServiceId(null);
     }
@@ -401,19 +502,25 @@ export function ClientPortalView({
     setSubmittingPayment(true);
     try {
       const pkg = currentService;
+      const effectiveMethod: PaymentMethod =
+        clientCurrency === 'KES'
+          ? 'M-Pesa'
+          : paymentMethod === 'M-Pesa'
+            ? 'Card'
+            : paymentMethod;
       await onSubmitPayment({
         business,
         serviceId: pkg?.id ?? business.selectedServiceId ?? '',
         serviceName: pkg?.name ?? business.selectedServiceName ?? 'Standard',
         amount: Math.max(1, Number(payAmount) || 1),
-        currency,
+        currency: clientCurrency,
         billingCycle: pkg?.billingCycle ?? business.billingCycle ?? 'monthly',
         billingPeriod,
-        paymentMethod,
-        mpesaPhone: paymentMethod === 'M-Pesa' ? mpesaPhone : '',
+        paymentMethod: effectiveMethod,
+        mpesaPhone: effectiveMethod === 'M-Pesa' ? mpesaPhone : '',
         referenceCode:
           referenceCode.trim() ||
-          `${paymentMethod === 'M-Pesa' ? 'MPESA' : 'PAY'}-${crypto
+          `${effectiveMethod === 'M-Pesa' ? 'MPESA' : 'PAY'}-${crypto
             .randomUUID()
             .slice(0, 6)
             .toUpperCase()}`,
@@ -436,6 +543,7 @@ export function ClientPortalView({
     { id: 'timeline', label: 'Timeline' },
     { id: 'calendar', label: 'Calendar' },
     { id: 'appointments', label: 'Appointments' },
+    { id: 'departments', label: 'Departments' },
     { id: 'payments', label: 'Plan & Pay' },
     { id: 'updates', label: `Updates${unreadCount > 0 ? ` (${unreadCount})` : ''}` },
   ];
@@ -843,11 +951,59 @@ export function ClientPortalView({
               </section>
             )}
 
-            <TimelineMilestones
-              milestones={bizMilestones}
-              tasks={bizTasks}
-              readOnly={true}
-            />
+            {bizAccessChecklist.length > 0 && (
+              <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-3">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      Access Checklist (
+                      {bizAccessChecklist.filter((i) => i.status === 'Received').length}/
+                      {bizAccessChecklist.length} Received)
+                    </h2>
+                  </div>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    Onboarding permissions status (passwords are never stored)
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {bizAccessChecklist.map((item) => (
+                    <div
+                      key={item.id}
+                      className="p-3.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                          {item.label}
+                        </div>
+                        {item.accessMethod && (
+                          <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                            {item.accessMethod}
+                          </div>
+                        )}
+                      </div>
+                      <span
+                        className={`text-xs font-semibold shrink-0 ${
+                          item.status === 'Received'
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-amber-700 dark:text-amber-400'
+                        }`}
+                      >
+                        {item.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            <Suspense fallback={<LoadingFallback label="Loading timelines..." />}>
+              <TimelineMilestones
+                milestones={bizMilestones}
+                tasks={bizTasks}
+                readOnly={true}
+              />
+            </Suspense>
 
             <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
               <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
@@ -1214,36 +1370,42 @@ export function ClientPortalView({
         )}
 
         {activeTab === 'messages' && (
-          <ClientMessagesView
-            mode="client"
-            businesses={[business]}
-            selectedBusinessId={business.id}
-            messages={bizMessages}
-            tasks={bizTasks}
-            onSendMessage={onSendMessage}
-            onMarkRead={onMarkMessageRead}
-          />
+          <Suspense fallback={<LoadingFallback label="Loading messages..." />}>
+            <ClientMessagesView
+              mode="client"
+              businesses={[business]}
+              selectedBusinessId={business.id}
+              messages={bizMessages}
+              tasks={bizTasks}
+              onSendMessage={onSendMessage}
+              onMarkRead={onMarkMessageRead}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'timeline' && (
-          <TimelineMilestones
-            milestones={bizMilestones}
-            tasks={bizTasks}
-            readOnly={true}
-          />
+          <Suspense fallback={<LoadingFallback label="Loading timelines..." />}>
+            <TimelineMilestones
+              milestones={bizMilestones}
+              tasks={bizTasks}
+              readOnly={true}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'calendar' && (
-          <CalendarView
-            mode="client"
-            appointments={bizAppointments}
-            tasks={bizTasks}
-            milestones={bizMilestones}
-            onQuickCreateAppointment={(dateStr) => {
-              setApptDate(dateStr);
-              setActiveTab('appointments');
-            }}
-          />
+          <Suspense fallback={<LoadingFallback label="Loading calendar..." />}>
+            <CalendarView
+              mode="client"
+              appointments={bizAppointments}
+              tasks={bizTasks}
+              milestones={bizMilestones}
+              onQuickCreateAppointment={(dateStr) => {
+                setApptDate(dateStr);
+                setActiveTab('appointments');
+              }}
+            />
+          </Suspense>
         )}
 
         {/* Appointments & Consultations Tab */}
@@ -1426,23 +1588,226 @@ export function ClientPortalView({
           </div>
         )}
 
+        {/* VA Departments Tab */}
+        {activeTab === 'departments' && (
+          <div className="space-y-6">
+            <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 space-y-4">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <Briefcase className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <span>VA Support Departments (8)</span>
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  Explore your 8 support departments and request work directly with your assistant.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {VA_SPECIALTIES.map((spec) => {
+                  const deptCount = bizVaWorkItems.filter((w) => w.vaType === spec.id).length;
+                  const isSelected = selectedDepartment === spec.id;
+                  return (
+                    <div
+                      key={spec.id}
+                      className={`rounded-lg border p-4 flex flex-col justify-between gap-3 transition-colors ${
+                        isSelected
+                          ? 'border-blue-600 ring-1 ring-blue-600/20 bg-blue-50/30 dark:bg-blue-950/20'
+                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedDepartment(isSelected ? 'all' : spec.id)
+                            }
+                            className="text-left text-xs font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400"
+                          >
+                            {spec.label}
+                          </button>
+                          <span className="text-xs font-mono font-semibold text-blue-600 dark:text-blue-400 shrink-0">
+                            {deptCount}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                          {spec.description}
+                        </p>
+                      </div>
+
+                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {spec.id === 'admin' && (
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('calendar')}
+                              className="text-[11px] font-medium text-blue-700 dark:text-blue-400 hover:underline"
+                            >
+                              Calendar
+                            </button>
+                          )}
+                          {spec.id === 'social_media' &&
+                            business.metricoolUrl &&
+                            /^https?:\/\/[^\s]+$/i.test(business.metricoolUrl.trim()) && (
+                              <a
+                                href={business.metricoolUrl.trim()}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 dark:text-blue-400 hover:underline"
+                              >
+                                Metricool
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            )}
+                          {spec.id === 'bookkeeping' && (
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('payments')}
+                              className="text-[11px] font-medium text-blue-700 dark:text-blue-400 hover:underline"
+                            >
+                              Plan &amp; Pay
+                            </button>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTaskCategory(spec.label);
+                            setActiveTab('tasks');
+                          }}
+                          className="text-[11px] font-semibold text-blue-700 dark:text-blue-400 hover:underline ml-auto"
+                        >
+                          Request Work
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 space-y-3">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  Department Deliverables ({bizVaWorkItems.filter((w) => selectedDepartment === 'all' || w.vaType === selectedDepartment).length})
+                </h3>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDepartment('all')}
+                    className={`px-2.5 py-1 text-xs font-medium rounded-md ${
+                      selectedDepartment === 'all'
+                        ? 'bg-blue-700 text-white'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    All Departments ({bizVaWorkItems.length})
+                  </button>
+                  {VA_SPECIALTIES.map((spec) => {
+                    const count = bizVaWorkItems.filter((w) => w.vaType === spec.id).length;
+                    return (
+                      <button
+                        key={spec.id}
+                        type="button"
+                        onClick={() => setSelectedDepartment(spec.id)}
+                        className={`px-2.5 py-1 text-xs font-medium rounded-md ${
+                          selectedDepartment === spec.id
+                            ? 'bg-blue-700 text-white'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {spec.label} ({count})
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {bizVaWorkItems.filter(
+                (w) => selectedDepartment === 'all' || w.vaType === selectedDepartment
+              ).length === 0 ? (
+                <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                  No department work items logged for this filter yet.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-200 dark:divide-slate-800">
+                  {bizVaWorkItems
+                    .filter(
+                      (w) =>
+                        selectedDepartment === 'all' || w.vaType === selectedDepartment
+                    )
+                    .map((item) => {
+                      const deptLabel =
+                        VA_SPECIALTIES.find((s) => s.id === item.vaType)?.label ||
+                        item.vaType;
+                      return (
+                        <div
+                          key={item.id}
+                          className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                                {item.title}
+                              </span>
+                              <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                                {deptLabel}
+                              </span>
+                            </div>
+                            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap">
+                              <span>{item.deliverableTool}</span>
+                              {item.dueDate && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="font-mono tabular-nums">
+                                    Due {item.dueDate}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                            {item.notes && (
+                              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                                {item.notes}
+                              </p>
+                            )}
+                          </div>
+                          <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 shrink-0">
+                            {item.status}
+                          </span>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+
         {/* Service Packages, Subscriptions & Payments Tab */}
         {activeTab === 'payments' && (
           <div className="space-y-6">
             {availableServices.length > 0 && (
               <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 space-y-4">
-                <div>
-                  <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                    Your Service Package
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Select or upgrade your support package at any time.
-                  </p>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      Your Service Package
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Select or upgrade your support package at any time. Showing prices in {clientCurrency}.
+                    </p>
+                  </div>
+                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 font-mono">
+                    Billing currency: {clientCurrency} ({clientCurrency === 'KES' ? 'M-Pesa' : 'Card / Bank Transfer'})
+                  </span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {availableServices.map((svc) => {
                     const isSelected = svc.id === business.selectedServiceId;
+                    const isPopularPkg = svc.isPopular ?? svc.tier === 'Standard';
+                    const displayPrice =
+                      clientCurrency === 'USD' ? svc.priceUsd : svc.priceKes;
                     const lines = svc.features
                       .split('\n')
                       .map((l) => l.trim())
@@ -1453,28 +1818,36 @@ export function ClientPortalView({
                         className={`rounded-lg border p-5 flex flex-col justify-between gap-4 transition-colors ${
                           isSelected
                             ? 'border-blue-700 dark:border-blue-500 bg-blue-50/40 dark:bg-blue-950/30'
-                            : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+                            : isPopularPkg
+                              ? 'border-blue-600/80 dark:border-blue-500/80 ring-1 ring-blue-600/20 bg-white dark:bg-slate-900'
+                              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
                         }`}
                       >
                         <div className="space-y-3">
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
                             <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                               {svc.name}
                             </h3>
-                            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                              {isSelected ? 'Current Plan' : svc.tier}
-                            </span>
+                            <div className="flex items-center gap-1.5">
+                              {isPopularPkg && (
+                                <span className="px-2 py-0.5 text-[11px] font-semibold bg-blue-600 text-white rounded">
+                                  Most popular
+                                </span>
+                              )}
+                              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                                {isSelected ? 'Current Plan' : svc.tier}
+                              </span>
+                            </div>
                           </div>
                           <div>
                             <div className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums">
-                              {formatCurrencyAmount(svc.priceUsd, 'USD')}{' '}
+                              {formatCurrencyAmount(displayPrice, clientCurrency)}{' '}
                               <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
-                                / {formatBillingCycleLabel(svc.billingCycle)}
+                                / {svc.billingCycle === 'monthly' ? 'month' : formatBillingCycleLabel(svc.billingCycle)}
                               </span>
                             </div>
-                            <div className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums mt-0.5">
-                              {formatCurrencyAmount(svc.priceKes, 'KES')} via M-Pesa ·{' '}
-                              {svc.includedHoursMonthly}h/mo
+                            <div className="text-xs font-semibold text-blue-700 dark:text-blue-400 font-mono tabular-nums mt-1">
+                              {svc.includedHoursMonthly} included hours / month
                             </div>
                           </div>
                           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -1521,7 +1894,9 @@ export function ClientPortalView({
                   Submit a Service Payment
                 </h2>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Pay for your retainer, task bundle, or hourly invoice using M-Pesa (Kenya), Card, or Bank Transfer.
+                  {clientCurrency === 'KES'
+                    ? 'Pay for your retainer, task bundle, or hourly invoice in KES using M-Pesa.'
+                    : 'Pay for your retainer, task bundle, or hourly invoice in USD using Card or Bank Transfer.'}
                 </p>
 
                 <form onSubmit={handlePaymentSubmit} className="mt-5 space-y-4">
@@ -1531,23 +1906,24 @@ export function ClientPortalView({
                         Payment Method
                       </label>
                       <select
-                        value={paymentMethod}
-                        onChange={(e) => {
-                          const next = e.target.value as PaymentMethod;
-                          setPaymentMethod(next);
-                          if (next === 'M-Pesa') {
-                            setCurrency('KES');
-                            if (currentService) setPayAmount(String(currentService.priceKes));
-                          } else {
-                            setCurrency('USD');
-                            if (currentService) setPayAmount(String(currentService.priceUsd));
-                          }
-                        }}
+                        value={
+                          clientCurrency === 'KES'
+                            ? 'M-Pesa'
+                            : paymentMethod === 'M-Pesa'
+                              ? 'Card'
+                              : paymentMethod
+                        }
+                        onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
                         className={inputClass}
                       >
-                        <option value="M-Pesa">M-Pesa (Kenya)</option>
-                        <option value="Card">Card</option>
-                        <option value="Bank Transfer">Bank Transfer</option>
+                        {clientCurrency === 'KES' ? (
+                          <option value="M-Pesa">M-Pesa (Kenya)</option>
+                        ) : (
+                          <>
+                            <option value="Card">Card</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                          </>
+                        )}
                       </select>
                     </div>
                     <div>
@@ -1556,23 +1932,12 @@ export function ClientPortalView({
                       </label>
                       <select
                         value={currency}
-                        onChange={(e) => {
-                          const next = e.target.value as CurrencyCode;
-                          setCurrency(next);
-                          if (currentService) {
-                            setPayAmount(
-                              String(
-                                next === 'KES'
-                                  ? currentService.priceKes
-                                  : currentService.priceUsd
-                              )
-                            );
-                          }
-                        }}
-                        className={inputClass}
+                        disabled
+                        className={`${inputClass} opacity-80 cursor-not-allowed`}
                       >
-                        <option value="KES">KES (M-Pesa)</option>
-                        <option value="USD">USD ($)</option>
+                        <option value={clientCurrency}>
+                          {clientCurrency === 'KES' ? 'KES (M-Pesa)' : 'USD ($)'}
+                        </option>
                       </select>
                     </div>
                   </div>

@@ -8,7 +8,8 @@ import {
   Search,
   Share2,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { isValidHttpUrl } from '../lib/urls';
 import { isValidWhatsappPhone } from '../lib/whatsapp';
 import {
   BLUEPRINT_LIMITS,
@@ -23,8 +24,16 @@ import {
   type TimeEntry,
 } from '../types';
 import { Avatar } from './Avatar';
-import { TaskStatusChart } from './TaskStatusChart';
-import { WeeklyProductivityChart } from './WeeklyProductivityChart';
+import { LoadingFallback } from './LoadingFallback';
+
+const TaskStatusChart = lazy(() =>
+  import('./TaskStatusChart').then((m) => ({ default: m.TaskStatusChart }))
+);
+const WeeklyProductivityChart = lazy(() =>
+  import('./WeeklyProductivityChart').then((m) => ({
+    default: m.WeeklyProductivityChart,
+  }))
+);
 
 const METRICOOL_CHANNEL_OPTIONS = [
   'Instagram',
@@ -56,10 +65,7 @@ const METRICOOL_QUICK_LINKS = [
   },
 ] as const;
 
-export function isValidHttpUrl(url?: string | null): boolean {
-  if (!url) return false;
-  return /^https?:\/\/[^\s]+$/i.test(url.trim());
-}
+export { isValidHttpUrl };
 
 function escapeCsvCell(value: string | number): string {
   const raw = String(value ?? '');
@@ -933,26 +939,34 @@ export function MetricoolView({
 
           {/* Live Deskline Client Productivity & Task Bottleneck Analytics */}
           <div className="space-y-6">
-            <WeeklyProductivityChart
-              businesses={businesses}
-              tasks={tasks}
-              timeEntries={timeEntries}
-              highlightedBusinessId={activeBusiness?.id}
-              onSelectBusiness={(bizId) => {
-                setActiveBizId(bizId);
-                setChartBizId(bizId);
-              }}
-            />
+            <Suspense
+              fallback={<LoadingFallback variant="chart" label="Loading productivity chart..." />}
+            >
+              <WeeklyProductivityChart
+                businesses={businesses}
+                tasks={tasks}
+                timeEntries={timeEntries}
+                highlightedBusinessId={activeBusiness?.id}
+                onSelectBusiness={(bizId) => {
+                  setActiveBizId(bizId);
+                  setChartBizId(bizId);
+                }}
+              />
+            </Suspense>
 
-            <TaskStatusChart
-              tasks={tasks}
-              businesses={businesses}
-              selectedBizId={chartBizId}
-              onSelectBizId={setChartBizId}
-              onDrillDownStatus={(status) =>
-                onDrillDownTaskStatus(chartBizId, status)
-              }
-            />
+            <Suspense
+              fallback={<LoadingFallback variant="chart" label="Loading task breakdown chart..." />}
+            >
+              <TaskStatusChart
+                tasks={tasks}
+                businesses={businesses}
+                selectedBizId={chartBizId}
+                onSelectBizId={setChartBizId}
+                onDrillDownStatus={(status) =>
+                  onDrillDownTaskStatus(chartBizId, status)
+                }
+              />
+            </Suspense>
           </div>
         </>
       )}
